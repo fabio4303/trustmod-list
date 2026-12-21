@@ -55,7 +55,6 @@ export default {
     if (!/^[A-Za-z0-9_]{3,16}$/.test(mc)) return json({ error: "Invalid Minecraft name." }, 400);
     if (discord.length < 2 || discord.length > 40) return json({ error: "Invalid Discord name." }, 400);
     if (why.length < 20 || why.length > 1000) return json({ error: "Please write 20 to 1000 characters under “Why”." }, 400);
-    if (data.cost !== true) return json({ error: "Please confirm the cost of 50M." }, 400);
 
     // Spam-Schutz
     const ip = request.headers.get("CF-Connecting-IP") || "unknown";
@@ -79,7 +78,6 @@ export default {
           { name: "Minecraft-Name", value: clean(mc), inline: true },
           { name: "Discord-Name", value: clean(discord), inline: true },
           { name: "Warum?", value: clean(why).slice(0, 1024) },
-          { name: "Kosten bestätigt", value: "✅ weiss, dass der Rang 50 Mio. kostet" },
         ],
         footer: { text: "Annehmen im Spiel mit: /trust " + mc },
         timestamp: new Date().toISOString(),

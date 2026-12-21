@@ -88,12 +88,6 @@
   .apply { margin-top: 40px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 24px; }
   .apply h2 { margin: 0 0 6px; font-size: 24px; }
   .apply .lead { margin: 0 0 18px; color: var(--muted); }
-  .price {
-    border: 1px solid rgba(255,182,39,.5); background: rgba(255,182,39,.08); color: var(--text);
-    border-radius: 12px; padding: 14px 16px; margin-bottom: 20px; display: flex; gap: 12px; align-items: flex-start;
-  }
-  .price b { color: var(--gold); }
-  .price .coin { font-size: 22px; line-height: 1; }
   form { display: grid; gap: 14px; }
   .row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
   @media (max-width: 600px) { .row { grid-template-columns: 1fr; } }
@@ -104,8 +98,6 @@
   }
   input[type=text]:focus, textarea:focus { border-color: var(--gold); }
   textarea { min-height: 120px; resize: vertical; }
-  .check { display: flex; gap: 10px; align-items: flex-start; color: var(--text); }
-  .check input { width: 18px; height: 18px; margin-top: 2px; accent-color: var(--gold); flex: none; }
   .hp { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
   button[type=submit] {
     justify-self: start; padding: 13px 22px; border: 0; border-radius: 10px; background: var(--gold); color: #1a1200;
@@ -152,11 +144,6 @@
   <section class="apply" id="apply">
     <h2>Apply for Trusted</h2>
     <p class="lead">Fabio4303 personally reviews every application.</p>
-    <div class="price">
-      <span class="coin">🪙</span>
-      <div><b>The Trusted rank costs 50 million in-game money.</b><br>
-      You only pay after Fabio4303 has accepted your application.</div>
-    </div>
     <form id="form" novalidate>
       <div class="row">
         <label>Minecraft name
@@ -170,10 +157,6 @@
         <textarea name="why" required minlength="20" maxlength="1000" placeholder="Tell us a bit about yourself …"></textarea>
       </label>
       <label class="hp" aria-hidden="true">Website <input type="text" name="website" tabindex="-1" autocomplete="off"></label>
-      <label class="check">
-        <input type="checkbox" name="cost" required>
-        <span>I understand that the rank costs 50M in-game money.</span>
-      </label>
       <div class="msg" id="msg" role="status"></div>
       <button type="submit" id="send">Submit application</button>
     </form>
@@ -270,13 +253,11 @@ form.addEventListener("submit", async (e) => {
     mc: (f.get("mc") || "").trim(),
     discord: (f.get("discord") || "").trim(),
     why: (f.get("why") || "").trim(),
-    cost: f.get("cost") === "on",
     website: f.get("website") || ""
   };
   if (!/^[A-Za-z0-9_]{3,16}$/.test(data.mc)) return show("Please enter a valid Minecraft name (3–16 characters: letters, numbers, _).", false);
   if (data.discord.length < 2) return show("Please enter your Discord name.", false);
   if (data.why.length < 20) return show("Please write at least 20 characters under “Why”.", false);
-  if (!data.cost) return show("Please confirm that you understand the rank costs 50M.", false);
   if (!APPLY_URL) return show("Applications open soon – the form is being set up.", false);
 
   send.disabled = true; send.textContent = "Sending …";
