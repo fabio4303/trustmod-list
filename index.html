@@ -187,7 +187,7 @@
 <script>
 // ===== Einstellungen =====
 const LIST_URL = "https://raw.githubusercontent.com/fabio4303/trustmod-list/main/trusted.json";
-const APPLY_URL = ""; // wird in Schritt 5 auf die Cloudflare-Worker-Adresse gesetzt
+const APPLY_URL = "https://trustmod-apply.trustmod-apply.workers.dev"; // Cloudflare Worker (kennt den Discord-Webhook geheim)
 const REFRESH_MS = 2 * 60 * 1000;
 
 let players = [];

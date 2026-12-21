@@ -1,0 +1,1 @@
+{"name":"trustmod-apply","private":true,"scripts":{"deploy":"wrangler deploy"},"devDependencies":{"wrangler":"^4.176.2"}}
