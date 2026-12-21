@@ -32,17 +32,17 @@ export default {
       new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json; charset=utf-8" } });
 
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
-    if (request.method !== "POST") return json({ error: "Nur POST erlaubt." }, 405);
-    if (!ALLOWED_ORIGINS.includes(origin)) return json({ error: "Nicht erlaubt." }, 403);
-    if (!env.DISCORD_WEBHOOK) return json({ error: "Server ist noch nicht eingerichtet." }, 500);
+    if (request.method !== "POST") return json({ error: "Only POST is allowed." }, 405);
+    if (!ALLOWED_ORIGINS.includes(origin)) return json({ error: "Not allowed." }, 403);
+    if (!env.DISCORD_WEBHOOK) return json({ error: "The server is not set up yet." }, 500);
 
     let data;
     try {
       const text = await request.text();
-      if (text.length > 5000) return json({ error: "Zu viel Text." }, 413);
+      if (text.length > 5000) return json({ error: "Too much text." }, 413);
       data = JSON.parse(text);
     } catch {
-      return json({ error: "Ungueltige Anfrage." }, 400);
+      return json({ error: "Invalid request." }, 400);
     }
 
     // Honeypot: Menschen sehen dieses Feld nicht. Ist es gefuellt -> Bot. So tun, als waere alles ok.
@@ -52,10 +52,10 @@ export default {
     const discord = String(data.discord || "").trim();
     const why = String(data.why || "").trim();
 
-    if (!/^[A-Za-z0-9_]{3,16}$/.test(mc)) return json({ error: "Ungueltiger Minecraft-Name." }, 400);
-    if (discord.length < 2 || discord.length > 40) return json({ error: "Ungueltiger Discord-Name." }, 400);
-    if (why.length < 20 || why.length > 1000) return json({ error: "Bitte schreib bei „Warum“ 20 bis 1000 Zeichen." }, 400);
-    if (data.cost !== true) return json({ error: "Bitte bestaetige die Kosten von 50 Mio." }, 400);
+    if (!/^[A-Za-z0-9_]{3,16}$/.test(mc)) return json({ error: "Invalid Minecraft name." }, 400);
+    if (discord.length < 2 || discord.length > 40) return json({ error: "Invalid Discord name." }, 400);
+    if (why.length < 20 || why.length > 1000) return json({ error: "Please write 20 to 1000 characters under “Why”." }, 400);
+    if (data.cost !== true) return json({ error: "Please confirm the cost of 50M." }, 400);
 
     // Spam-Schutz
     const ip = request.headers.get("CF-Connecting-IP") || "unknown";
@@ -63,7 +63,7 @@ export default {
     const nameKey = "mc:" + mc.toLowerCase();
     const [ipHit, nameHit] = await Promise.all([env.APPLY_KV.get(ipKey), env.APPLY_KV.get(nameKey)]);
     if (ipHit || nameHit) {
-      return json({ error: "Du hast dich vor Kurzem schon beworben. Bitte warte etwas, bevor du es nochmal versuchst." }, 429);
+      return json({ error: "You already applied recently. Please wait a while before trying again." }, 429);
     }
 
     // An Discord senden. allowed_mentions: niemand wird angepingt (kein @everyone-Missbrauch).
@@ -91,7 +91,7 @@ export default {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
     });
-    if (!res.ok) return json({ error: "Senden an Discord fehlgeschlagen. Bitte spaeter nochmal versuchen." }, 502);
+    if (!res.ok) return json({ error: "Could not send to Discord. Please try again later." }, 502);
 
     await Promise.all([
       env.APPLY_KV.put(ipKey, "1", { expirationTtl: IP_COOLDOWN_S }),
