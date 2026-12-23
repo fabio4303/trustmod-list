@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<!-- Diese Seite darf nur mit GitHub reden. So kann der Token nirgendwo anders hin. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src data: https://mc-heads.net; connect-src https://api.github.com; base-uri 'none'; form-action 'none'">
+<title>Edit the trust list</title>
+<meta name="theme-color" content="#41444e">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8' shape-rendering='crispEdges'><rect width='8' height='8' fill='%23714d31'/><path d='M0 0h8v3H7V2H6v2H5V3H3v1H2V3H1v1H0z' fill='%2363a83c'/></svg>">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Onest:wght@400;600&family=Jersey+10&display=swap">
+<style>
+  :root {
+    --grass: #63a83c; --green: #55ff55; --red: #ff7070; --gold: #ffaa00; --gray: #b8b8b8;
+    --pixel: "Jersey 10", "Trebuchet MS", sans-serif; --text: Onest, "Segoe UI", system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; min-height: 100vh; background: #41444e; image-rendering: pixelated; color: #fff; font: 17px/1.5 var(--text); }
+  :focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
+  main { width: min(860px, 100% - 32px); margin: 0 auto; padding: 40px 0 80px; }
+  header { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 8px 24px; margin-bottom: 24px; }
+  h1, h2 { font-family: var(--pixel); font-weight: 400; line-height: .9; margin: 0; }
+  h1 { font-size: clamp(52px, 9vw, 80px); text-shadow: 4px 4px 0 #1d1f25; }
+  h2 { font-size: 40px; }
+  a { color: #fff; text-underline-offset: 4px; }
+  a:hover { color: var(--gold); }
+  .panel { border: 4px solid #000; background: #2a2c35; box-shadow: inset 4px 4px 0 #545865, inset -4px -4px 0 #17181d; padding: 32px; margin-bottom: 24px; display: grid; gap: 18px; }
+  .panel p { margin: 0; color: #d3d6e0; }
+  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+  label { display: grid; gap: 7px; font-weight: 600; }
+  input[type=text], input[type=password], input[type=search] {
+    width: 100%; padding: 13px 15px; border: 3px solid #000; border-radius: 0; background: #1b1d24; color: #fff; font: inherit; font-weight: 400; box-shadow: inset 3px 3px 0 #0d0e12;
+  }
+  input::placeholder { color: #a3a7b5; opacity: 1; }
+  input[type=file] { font: inherit; font-weight: 400; max-width: 100%; }
+  .check { display: flex; align-items: center; gap: 10px; }
+  .check input { width: 22px; height: 22px; accent-color: var(--grass); flex: none; }
+  .actions { display: flex; flex-wrap: wrap; gap: 12px; }
+  button { padding: 11px 18px 15px; border: 3px solid #000; background: #8b8f9c; color: #111; cursor: pointer; font: 400 23px/1 var(--pixel); box-shadow: inset 0 -5px 0 #5f6370, inset 3px 3px 0 #b9bcc7; }
+  button:hover { filter: brightness(1.12); }
+  button:active { transform: translateY(3px); }
+  button:disabled { opacity: .55; cursor: wait; }
+  .good { background: var(--grass); color: #0c1a05; box-shadow: inset 0 -5px 0 #3f7a22, inset 3px 3px 0 #92d868; }
+  .bad { background: #d9484c; color: #1c0204; box-shadow: inset 0 -5px 0 #952b2f, inset 3px 3px 0 #f58a8c; }
+  .msg { padding: 12px 14px; border: 3px solid #000; font-weight: 600; margin-bottom: 24px; position: sticky; top: 8px; z-index: 1; }
+  .msg.ok { background: #17401a; color: #a9ffa9; } .msg.err { background: #4a1519; color: #ffc4c4; } .msg.wait { background: #1b1d24; }
+  ul { list-style: none; margin: 0; padding: 0; }
+  li { display: grid; grid-template-columns: 48px 1fr auto; gap: 14px; align-items: center; padding: 12px 0; border-top: 3px solid #17181d; }
+  li img { width: 48px; height: 48px; display: block; background: #1b1d24; }
+  .name { font: 400 28px/1 var(--pixel); overflow-wrap: anywhere; }
+  .line { font: 400 22px/1.1 var(--pixel); }
+  .t { color: var(--green); } .u { color: var(--red); } .g { color: var(--gray); } .by { color: var(--gold); }
+  .result { color: #fff !important; } .result b { font: 400 25px/1 var(--pixel); color: var(--gold); }
+  @media (max-width: 640px) {
+    .panel { padding: 24px 18px; } .pair { grid-template-columns: 1fr; }
+    li { grid-template-columns: 48px 1fr; } li .actions { grid-column: 1 / -1; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <header><h1>Edit the trust list</h1><a href="./">Back to the list</a></header>
+  <div class="msg" id="msg" role="status" hidden></div>
+
+  <form class="panel" id="login" hidden>
+    <h2>Sign in</h2>
+    <p>Choose your <strong>trustmod-admin.json</strong> file from the config folder, or paste the token. It stays in this browser and is only sent to GitHub.</p>
+    <label>Admin file <input type="file" id="file" accept=".json,application/json"></label>
+    <label>Or GitHub token <input type="password" id="token" autocomplete="off" placeholder="github_pat_…"></label>
+    <label class="check"><input type="checkbox" id="keep"> Stay signed in on this device</label>
+    <div class="actions"><button class="good" type="submit">Sign in</button></div>
+  </form>
+
+  <div id="editor" hidden>
+    <form class="panel" id="add">
+      <h2>Add a player</h2>
+      <div class="pair">
+        <label>Player name <input type="text" id="name" maxlength="20" autocomplete="off" spellcheck="false" placeholder="Steve"></label>
+        <label>By <input type="text" id="by" maxlength="32" autocomplete="off" spellcheck="false"></label>
+      </div>
+      <label class="check"><input type="checkbox" id="bedrock"> Bedrock player</label>
+      <p id="hint" class="result" hidden></p>
+      <div class="actions">
+        <button class="good" type="submit" data-status="trusted">Add as trusted</button>
+        <button class="bad" type="submit" data-status="untrusted">Add as untrusted</button>
+      </div>
+    </form>
+    <section class="panel">
+      <h2 id="count">Players</h2>
+      <input type="search" id="q" placeholder="Search players" aria-label="Search players" autocomplete="off">
+      <ul id="list"></ul>
+    </section>
+    <button type="button" id="logout">Sign out</button>
+  </div>
+</main>
+
+<script>
+const API = "https://api.github.com/repos/fabio4303/trustmod-list/contents/trusted.json";
+const KEY = "trustmod-token", BY_KEY = "trustmod-by", DEFAULT_BY = "Fabio4303";
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const same = (a, b) => a.toLowerCase() === b.toLowerCase();
+
+let token = sessionStorage.getItem(KEY) || localStorage.getItem(KEY) || "";
+let players = [], busy = false;
+
+function say(text, kind) { $("msg").hidden = !text; $("msg").textContent = text || ""; $("msg").className = "msg " + (kind || ""); }
+
+// ===== GitHub =====
+class ApiError extends Error { constructor(status) { super("HTTP " + status); this.status = status; } }
+function explain(e) {
+  if (!(e instanceof ApiError)) return e.message && e.message.startsWith("!") ? e.message.slice(1) : "No connection to GitHub. Check your internet and try again.";
+  if (e.status === 401) return "GitHub does not accept this token. It is wrong or expired.";
+  if (e.status === 403 || e.status === 404) return "This token is not allowed to change the list, or GitHub is limiting requests right now.";
+  if (e.status === 409 || e.status === 422) return "Someone else changed the list at the same moment. Try again.";
+  return "GitHub answered with error " + e.status + ". Try again later.";
+}
+const headers = () => ({ Authorization: "Bearer " + token, Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28" });
+
+async function fetchList() {
+  const res = await fetch(API, { headers: headers(), cache: "no-store" });
+  if (!res.ok) throw new ApiError(res.status);
+  const o = await res.json();
+  const bytes = Uint8Array.from(atob(o.content.replace(/\s/g, "")), c => c.charCodeAt(0));
+  const list = JSON.parse(new TextDecoder().decode(bytes));
+  // Lieber abbrechen als eine kaputte Liste überschreiben
+  if (!Array.isArray(list)) throw new Error("!The list on GitHub is damaged. Nothing was changed.");
+  return { list, sha: o.sha };
+}
+
+async function putList(list, sha, message) {
+  const sorted = [...list].sort((a, b) => a.name.toLowerCase() < b.name.toLowerCase() ? -1 : 1);
+  const bytes = new TextEncoder().encode(JSON.stringify(sorted, null, 2) + "\n");
+  let bin = ""; bytes.forEach(b => bin += String.fromCharCode(b));
+  const res = await fetch(API, { method: "PUT", headers: { ...headers(), "Content-Type": "application/json" }, body: JSON.stringify({ message, content: btoa(bin), sha }) });
+  if (!res.ok) throw new ApiError(res.status);
+  return sorted;
+}
+
+// Immer zuerst die neuste Liste holen, dann ändern. So geht nichts verloren, was im Spiel gesetzt wurde.
+async function change(edit, message, done) {
+  if (busy) return false;
+  busy = true; lock(); say("Saving…", "wait");
+  try {
+    for (let attempt = 1; ; attempt++) {
+      const { list, sha } = await fetchList();
+      try { players = await putList(edit(list), sha, message); break; }
+      catch (e) { if (!(e.status === 409 && attempt < 3)) throw e; }
+    }
+    say(done + " Players see it in a few minutes.", "ok");
+    return true;
+  } catch (e) { say(explain(e), "err"); return false; }
+  finally { busy = false; render(); lock(); }
+}
+function lock() { document.querySelectorAll("#editor button").forEach(b => b.disabled = busy); }
+
+const setPlayer = (name, status, by) => change(
+  list => [...list.filter(p => !same(p.name, name)), { name, status, by }],
+  `${status} ${name} by ${by}`, `${name} is now ${status}.`);
+
+// ===== Anmelden =====
+async function open() {
+  say("Loading the list…", "wait");
+  try {
+    players = (await fetchList()).list;
+    $("login").hidden = true; $("editor").hidden = false; say(""); render();
+    return true;
+  } catch (e) {
+    if (e.status === 401) forget();
+    $("login").hidden = false; $("editor").hidden = true; say(explain(e), "err");
+    return false;
+  }
+}
+function forget() { token = ""; sessionStorage.removeItem(KEY); localStorage.removeItem(KEY); }
+
+$("login").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  let value = $("token").value.trim();
+  const file = $("file").files[0];
+  if (!value && file) {
+    try { value = String(JSON.parse(await file.text()).token || "").trim(); }
+    catch { return say("This file could not be read. Choose trustmod-admin.json.", "err"); }
+  }
+  if (!/^[A-Za-z0-9_]{20,}$/.test(value)) return say("No token found. Choose trustmod-admin.json or paste the token.", "err");
+  token = value;
+  if (await open()) {
+    ($("keep").checked ? localStorage : sessionStorage).setItem(KEY, token);
+    $("login").reset();
+  } else token = "";
+});
+$("logout").addEventListener("click", () => { forget(); players = []; $("editor").hidden = true; $("login").hidden = false; say("You are signed out.", "ok"); });
+
+// ===== Spieler hinzufügen =====
+$("by").value = localStorage.getItem(BY_KEY) || DEFAULT_BY;
+
+// Bedrock-Spieler heissen auf Java-Servern (Geyser/Floodgate) ".Name", Leerzeichen werden zu _, höchstens 16 Zeichen.
+function finalName() {
+  let n = $("name").value.trim();
+  if ($("bedrock").checked && n) {
+    n = n.replace(/\s+/g, "_");
+    if (/^[\p{L}\p{N}_]/u.test(n)) n = "." + n;
+    n = n.slice(0, 16);
+  }
+  return n;
+}
+function hint() {
+  const n = finalName();
+  $("hint").hidden = !$("bedrock").checked;
+  $("hint").innerHTML = n ? `Will be saved as <b>${esc(n)}</b>. This must match the name in the tab list. If the server uses another sign than the dot, type the full name.`
+    : "Type the Xbox name. The dot in front is added for you.";
+}
+$("name").addEventListener("input", hint); $("bedrock").addEventListener("change", hint);
+
+$("add").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const status = e.submitter?.dataset.status || "trusted";
+  const name = finalName(), by = $("by").value.trim() || DEFAULT_BY;
+  if (!name) return say("Enter a player name.", "err");
+  if ($("bedrock").checked ? !/^[^\s<>"'&\\]{2,16}$/.test(name) : !/^[A-Za-z0-9_]{1,16}$/.test(name))
+    return say($("bedrock").checked ? "This Bedrock name has characters that do not work." : "Java names only have letters, numbers and _. For Bedrock players, tick “Bedrock player”.", "err");
+  if (!/^[A-Za-z0-9_.\-]{1,32}$/.test(by)) return say("“By” can only have letters, numbers, dots, - and _.", "err");
+  localStorage.setItem(BY_KEY, by);
+  if (await setPlayer(name, status, by)) { $("name").value = ""; hint(); $("name").focus(); }
+});
+
+// ===== Liste =====
+function render() {
+  const q = $("q").value.trim().toLowerCase();
+  const shown = players.filter(p => p.name.toLowerCase().includes(q)).sort((a, b) => a.name.localeCompare(b.name, "en", { sensitivity: "base" }));
+  $("count").textContent = q ? `${shown.length} of ${players.length} players` : `${players.length} player${players.length === 1 ? "" : "s"}`;
+  $("list").innerHTML = shown.map(p => {
+    const t = p.status === "trusted", n = esc(p.name);
+    return `<li data-name="${n}"><img src="https://mc-heads.net/avatar/${encodeURIComponent(p.name)}/48" alt="" loading="lazy">
+      <div><div class="name">${n}</div><div class="line"><span class="${t ? "t" : "u"}">${t ? "Trusted" : "Untrusted"}</span> <span class="g">by</span> <span class="by">${esc(p.by || DEFAULT_BY)}</span></div></div>
+      <div class="actions"><button type="button" data-do="flip" class="${t ? "bad" : "good"}" aria-label="Make ${n} ${t ? "untrusted" : "trusted"}">Make ${t ? "untrusted" : "trusted"}</button><button type="button" data-do="remove" aria-label="Remove ${n}">Remove</button></div></li>`;
+  }).join("") || `<li><span></span><span>${q ? "No player matches." : "The list is empty. Add the first player above."}</span></li>`;
+}
+$("q").addEventListener("input", render);
+
+$("list").addEventListener("click", (e) => {
+  const b = e.target.closest("button"); if (!b || busy) return;
+  const name = b.closest("li").dataset.name, p = players.find(x => x.name === name); if (!p) return;
+  if (b.dataset.do === "flip") {
+    const by = $("by").value.trim();
+    return setPlayer(name, p.status === "trusted" ? "untrusted" : "trusted", /^[A-Za-z0-9_.\-]{1,32}$/.test(by) ? by : DEFAULT_BY);
+  }
+  // Entfernen braucht zwei Klicks
+  if (!b.dataset.sure) {
+    b.dataset.sure = "1"; b.textContent = "Really remove?"; b.className = "bad";
+    setTimeout(() => { if (b.isConnected && !busy) { delete b.dataset.sure; b.textContent = "Remove"; b.className = ""; } }, 4000);
+    return;
+  }
+  change(list => list.filter(x => !same(x.name, name)), `remove ${name}`, `${name} was removed.`);
+});
+
+if (token) open(); else $("login").hidden = false;
+</script>
+</body>
+</html>
