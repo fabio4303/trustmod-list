@@ -43,5 +43,10 @@
     "name": "manyero",
     "status": "trusted",
     "by": "Fabio4303"
+  },
+  {
+    "name": "okvain",
+    "status": "untrusted",
+    "by": "Everyone"
   }
 ]
