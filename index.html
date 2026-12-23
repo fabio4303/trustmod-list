@@ -92,12 +92,15 @@
   .tag b { display: block; font-weight: 400; font-size: 26px; }
   .t { color: var(--green); } .u { color: var(--red); } .g { color: var(--gray); } .by { color: var(--gold); }
   .player img, .you img { width: 100px; height: 150px; margin-top: 8px; object-fit: contain; object-position: 50% 100%; image-rendering: auto; }
-  /* Grund: zwei Zeilen, ein Klick zeigt alles */
+  /* Grund: zwei Zeilen, mit der Maus auf dem Spieler (Handy: antippen) alles */
   .why { display: block; width: 100%; margin: 3px 0 0; padding: 0; border: 0; background: none; color: #fff; cursor: pointer; font: 400 14px/18px var(--text); text-shadow: none; overflow-wrap: anywhere; }
   .why span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
-  .why:hover { text-decoration: underline; }
   .why[aria-expanded=true] span { display: block; }
   .tag:has([aria-expanded=true]) { position: relative; z-index: 1; background: #101116; }
+  @media (hover: hover) {
+    .player:hover .why span { display: block; }
+    .player:hover .tag:has(.why) { position: relative; z-index: 2; background: #101116; }
+  }
   .player:hover img { animation: hop .38s ease-out; }
   @keyframes hop { 45% { transform: translateY(-20px); } }
   .nobody { align-self: flex-end; margin-bottom: 74px; padding: 8px 14px; background: rgba(0,0,0,.52); }
