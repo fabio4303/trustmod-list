@@ -23,7 +23,7 @@
     --red: #ff6666;
     --gold: #ffaa00;
     --gray: #b8b8b8;
-    --row: 324px;           /* Höhe einer Spieler-Reihe = Höhe der Boden-Kachel */
+    --row: 276px;           /* Höhe einer Spieler-Reihe = Höhe der Boden-Kachel */
     --pixel: "Jersey 10", "Trebuchet MS", sans-serif;
     --text: Onest, "Segoe UI", system-ui, sans-serif;
   }
@@ -83,7 +83,7 @@
     background-size: 192px var(--row); background-position: 50% 0; image-rendering: pixelated;
   }
   .player {
-    width: 206px; height: var(--row); padding: 0 5px 46px; display: flex; flex-direction: column; align-items: center; justify-content: flex-end;
+    position: relative; width: 206px; height: var(--row); padding: 0 5px 46px; display: flex; flex-direction: column; align-items: center; justify-content: flex-end;
   }
   .tag {
     max-width: 100%; padding: 3px 8px 5px; background: rgba(0,0,0,.52); text-align: center;
@@ -92,15 +92,11 @@
   .tag b { display: block; font-weight: 400; font-size: 26px; }
   .t { color: var(--green); } .u { color: var(--red); } .g { color: var(--gray); } .by { color: var(--gold); }
   .player img, .you img { width: 100px; height: 150px; margin-top: 8px; object-fit: contain; object-position: 50% 100%; image-rendering: auto; }
-  /* Grund: zwei Zeilen, mit der Maus auf dem Spieler (Handy: antippen) alles */
-  .why { display: block; width: 100%; margin: 3px 0 0; padding: 0; border: 0; background: none; color: #fff; cursor: pointer; font: 400 14px/18px var(--text); text-shadow: none; overflow-wrap: anywhere; }
-  .why span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
-  .why[aria-expanded=true] span { display: block; }
-  .tag:has([aria-expanded=true]) { position: relative; z-index: 1; background: #101116; }
-  @media (hover: hover) {
-    .player:hover .why span { display: block; }
-    .player:hover .tag:has(.why) { position: relative; z-index: 2; background: #101116; }
-  }
+  /* Grund: Feld bei der Maus, wie bei Items in Minecraft */
+  .player[data-reason] { cursor: help; }
+  .tip { position: fixed; left: 0; top: 0; z-index: 10; width: max-content; max-width: min(320px, 100vw - 24px); padding: 10px 14px 12px; pointer-events: none; background: #160818; border: 3px solid #5a22c8; outline: 3px solid #160818; overflow-wrap: anywhere; font-size: 16px; line-height: 1.4; }
+  .tip b { display: block; font: 400 24px/1 var(--pixel); margin-bottom: 5px; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .player:hover img { animation: hop .38s ease-out; }
   @keyframes hop { 45% { transform: translateY(-20px); } }
   .nobody { align-self: flex-end; margin-bottom: 74px; padding: 8px 14px; background: rgba(0,0,0,.52); }
@@ -211,6 +207,8 @@
   </div>
 </footer>
 
+<div class="tip" id="tip" aria-hidden="true" hidden></div>
+
 <script>
 // ===== Einstellungen =====
 const LIST_URL = "https://raw.githubusercontent.com/fabio4303/trustmod-list/main/trusted.json";
@@ -241,9 +239,9 @@ function tile(w, h, colorAt) {
   }
   return `url(${c.toDataURL()})`;
 }
-// Eine Kachel ist so hoch wie eine Spieler-Reihe (108 Pixel x 3), der Boden sitzt unten.
-const grassRow = tile(64, 108, (x, y, e) => y < 92 ? null : y < 95 + e ? pick(C.grass) : pick(C.dirt));
-const rackRow = tile(64, 108, (x, y) => y < 92 ? null : y === 92 ? "#96403c" : pick(C.rack));
+// Eine Kachel ist so hoch wie eine Spieler-Reihe (92 Pixel x 3), der Boden sitzt unten.
+const grassRow = tile(64, 92, (x, y, e) => y < 76 ? null : y < 79 + e ? pick(C.grass) : pick(C.dirt));
+const rackRow = tile(64, 92, (x, y) => y < 76 ? null : y === 76 ? "#96403c" : pick(C.rack));
 $("lt").style.backgroundImage = grassRow;
 $("lu").style.backgroundImage = rackRow;
 $("you").style.backgroundImage = grassRow + ", linear-gradient(#263477, #4c5ea8)";
@@ -309,9 +307,10 @@ const bossLine = '<span class="by">Trust Boss</span>';
 const isBoss = (name) => name.toLowerCase() === BOSS.toLowerCase();
 $("boss").innerHTML = `<div class="tag">${bossLine}<b>${BOSS}</b></div>${skin(BOSS).replace("/100\"", "/240\"")}<div class="gold"></div>`;
 $("boss").querySelector(".gold").style.backgroundImage = goldBlock;
-const figure = (p, i) => `<li class="player"><div class="tag">${statusLine(p)}<b>${esc(p.name)}</b>${p.reason ? `<button type="button" class="why" aria-expanded="false"><span>${esc(p.reason)}</span></button>` : ""}</div>${skin(p.name, i > 11)}</li>`;
+const figure = (p, i) => `<li class="player"${p.reason ? ` tabindex="0" data-name="${esc(p.name)}" data-reason="${esc(p.reason)}"` : ""}><div class="tag">${statusLine(p)}<b>${esc(p.name)}</b></div>${p.reason ? `<span class="sr">Reason: ${esc(p.reason)}</span>` : ""}${skin(p.name, i > 11)}</li>`;
 
 function render() {
+  $("tip").hidden = true;
   const typed = $("q").value.trim(), q = typed.toLowerCase();
   const hits = players.filter(p => p.name.toLowerCase().includes(q))
     .sort((a, b) => a.name.localeCompare(b.name, "en", { sensitivity: "base" }));
@@ -330,10 +329,26 @@ function render() {
     : `<strong>${esc(typed)}</strong> is not on the list, neither trusted nor untrusted.`;
 }
 
-document.addEventListener("click", (e) => {
-  const b = e.target.closest(".why");
-  if (b) b.setAttribute("aria-expanded", b.getAttribute("aria-expanded") !== "true");
-});
+// ===== Grund als Feld bei der Maus (Handy: Spieler antippen, Tastatur: Tab) =====
+const tip = $("tip"), withReason = (e) => e.target.closest?.(".player[data-reason]");
+function showTip(li, x, y) {
+  if (!li) { tip.hidden = true; return; }
+  tip.innerHTML = `<b>${esc(li.dataset.name)}</b>${esc(li.dataset.reason)}`;
+  tip.hidden = false;
+  const w = tip.offsetWidth, h = tip.offsetHeight, right = document.documentElement.clientWidth - 12;
+  let left = x + 20;
+  if (left + w > right) left = x - 20 - w; // kein Platz rechts: links von der Maus
+  left = Math.max(12, Math.min(left, right - w));
+  tip.style.transform = `translate(${Math.round(left)}px, ${Math.round(Math.max(12, Math.min(y - h - 8, innerHeight - h - 12)))}px)`;
+}
+document.addEventListener("pointermove", (e) => { if (e.pointerType === "mouse") showTip(withReason(e), e.clientX, e.clientY); });
+document.documentElement.addEventListener("pointerleave", () => showTip());
+document.addEventListener("click", (e) => showTip(withReason(e), e.clientX, e.clientY));
+document.addEventListener("focusin", (e) => { if (e.target.matches(".player:focus-visible")) { const b = e.target.getBoundingClientRect(); showTip(e.target, b.left + b.width / 2, b.top + b.height / 2); } });
+document.addEventListener("focusout", () => showTip());
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") showTip(); });
+addEventListener("scroll", () => showTip(), { passive: true });
+
 $("q").addEventListener("input", () => { if (lastOk) render(); });
 load();
 setInterval(load, REFRESH_MS);
