@@ -3,169 +3,186 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Trust List · Fabio4303</title>
-<meta name="description" content="Who is Trusted, who is Untrusted? The official trust list of Fabio4303.">
-<meta name="theme-color" content="#0d1117">
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='16' height='16' rx='3' fill='%2322c55e'/><path d='M4 8.5l2.5 2.5L12 5.5' stroke='white' stroke-width='2' fill='none'/></svg>">
+<title>Fabio4303's trust list</title>
+<meta name="description" content="Check who is trusted and who is untrusted on Fabio4303's Minecraft trust list.">
+<meta name="theme-color" content="#121a45">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8' shape-rendering='crispEdges'><rect width='8' height='8' fill='%23714d31'/><path d='M0 0h8v3H7V2H6v2H5V3H3v1H2V3H1v1H0z' fill='%2363a83c'/></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Onest:wght@400;600&family=Jersey+10&display=swap">
 <style>
   :root {
-    --bg: #0b0f14;
-    --panel: #121821;
-    --panel-2: #18202b;
-    --line: #243042;
-    --text: #e6edf3;
-    --muted: #8b98a9;
-    --green: #3ddc6b;
-    --red: #ff5c5c;
-    --gold: #ffb627;
-    --radius: 14px;
-    --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Consolas, monospace;
-    --sans: Inter, "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+    --night: #121a45;
+    --dusk: #4c5ea8;
+    --stone: #41444e;
+    --nether: #2b070c;
+    --grass: #63a83c;
+    --lava: #ff8f1f;
+    /* Chat-Farben wie in Minecraft */
+    --green: #55ff55;
+    --red: #ff6666;
+    --gold: #ffaa00;
+    --gray: #b8b8b8;
+    --row: 276px;           /* Höhe einer Spieler-Reihe = Höhe der Boden-Kachel */
+    --pixel: "Jersey 10", "Trebuchet MS", sans-serif;
+    --text: Onest, "Segoe UI", system-ui, sans-serif;
   }
   * { box-sizing: border-box; }
-  html, body { margin: 0; }
-  body {
-    background:
-      radial-gradient(1200px 500px at 15% -10%, rgba(61,220,107,.09), transparent 60%),
-      radial-gradient(1000px 500px at 100% 0%, rgba(255,92,92,.07), transparent 60%),
-      var(--bg);
-    color: var(--text);
-    font: 16px/1.5 var(--sans);
-    min-height: 100vh;
-  }
-  .wrap { max-width: 1060px; margin: 0 auto; padding: 32px 20px 64px; }
+  html { scroll-behavior: smooth; background: var(--nether); }
+  body { margin: 0; color: #fff; font: 17px/1.5 var(--text); }
+  [hidden] { display: none !important; }
+  :focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
+  h1, h2 { font-family: var(--pixel); font-weight: 400; margin: 0; line-height: .9; }
+  h2 { font-size: clamp(42px, 5vw, 56px); }
+  .inner { width: min(1120px, 100% - 40px); margin-inline: auto; }
 
-  header { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px; margin-bottom: 28px; }
-  .brand h1 { font-size: clamp(28px, 5vw, 44px); line-height: 1.05; margin: 0; letter-spacing: -.02em; }
-  .brand h1 .t { color: var(--green); }
-  .brand h1 .u { color: var(--red); }
-  .brand p { margin: 8px 0 0; color: var(--muted); }
-  .brand p b { color: var(--gold); font-weight: 600; }
-  .status { font: 12px var(--mono); color: var(--muted); display: flex; align-items: center; gap: 8px; }
-  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); box-shadow: 0 0 0 0 rgba(61,220,107,.6); animation: pulse 2s infinite; }
-  .dot.off { background: var(--red); animation: none; }
-  @keyframes pulse { 70% { box-shadow: 0 0 0 8px rgba(61,220,107,0); } 100% { box-shadow: 0 0 0 0 rgba(61,220,107,0); } }
+  /* ---------- Himmel ---------- */
+  .overworld { position: relative; background: linear-gradient(var(--night), #263477 55%, var(--dusk)); overflow: hidden; }
+  #stars { position: absolute; inset: 0 0 auto; width: 100%; height: 520px; image-rendering: pixelated; pointer-events: none; }
+  .moon { position: absolute; top: 72px; right: max(28px, calc(50% - 540px)); width: 112px; height: 112px; image-rendering: pixelated; }
+  .sky { position: relative; padding: 64px 0 40px; }
+  h1 { font-size: clamp(64px, 10vw, 116px); text-shadow: 5px 5px 0 #0a0f2b; }
+  .intro { max-width: 34em; margin: 18px 0 28px; font-size: 18px; color: #dfe5ff; }
 
-  .toolbar { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 20px; }
-  .search { flex: 1 1 260px; position: relative; }
-  .search input {
-    width: 100%; padding: 14px 16px 14px 44px; border-radius: var(--radius);
-    background: var(--panel); border: 1px solid var(--line); color: var(--text); font: inherit; outline: none;
-  }
-  .search input:focus { border-color: var(--gold); box-shadow: 0 0 0 3px rgba(255,182,39,.15); }
-  .search svg { position: absolute; left: 15px; top: 50%; transform: translateY(-50%); color: var(--muted); }
-  .apply-btn {
-    padding: 14px 20px; border-radius: var(--radius); border: 1px solid rgba(255,182,39,.45);
-    background: linear-gradient(180deg, rgba(255,182,39,.18), rgba(255,182,39,.06));
-    color: var(--gold); font-weight: 700; text-decoration: none; white-space: nowrap;
-  }
-  .apply-btn:hover { background: rgba(255,182,39,.22); }
+  .find { display: flex; flex-wrap: wrap; gap: 12px; max-width: 760px; }
+  .find input { flex: 1 1 280px; min-width: 0; }
+  .answer { min-height: 1.6em; margin: 14px 0 0; font-size: 18px; }
+  .places { display: flex; flex-wrap: wrap; gap: 8px 24px; margin: 18px 0 0; }
+  .places a { color: #fff; text-underline-offset: 5px; text-decoration-thickness: 2px; }
+  .places a:hover { color: var(--gold); }
 
-  .lists { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
-  @media (max-width: 760px) { .lists { grid-template-columns: 1fr; } }
-  .list { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
-  .list > h2 {
-    margin: 0; padding: 16px 18px; font-size: 18px; display: flex; align-items: center; justify-content: space-between;
-    border-bottom: 1px solid var(--line); background: var(--panel-2);
+  input, textarea {
+    width: 100%; padding: 14px 16px; border: 3px solid #000; border-radius: 0; background: #1b1d24; color: #fff;
+    font: inherit; box-shadow: inset 3px 3px 0 #0d0e12;
   }
-  .list.trusted > h2 { color: var(--green); box-shadow: inset 3px 0 0 var(--green); }
-  .list.untrusted > h2 { color: var(--red); box-shadow: inset 3px 0 0 var(--red); }
-  .count { font: 600 13px var(--mono); color: var(--muted); background: var(--bg); border: 1px solid var(--line); padding: 2px 10px; border-radius: 99px; }
-  ul { list-style: none; margin: 0; padding: 6px; }
-  li { display: flex; align-items: center; gap: 14px; padding: 10px 12px; border-radius: 10px; }
-  li:hover { background: var(--panel-2); }
-  li img { width: 40px; height: 40px; border-radius: 6px; image-rendering: pixelated; background: var(--panel-2); flex: none; }
-  .who { min-width: 0; }
-  .name { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .line { font: 13px var(--mono); color: var(--muted); }
-  .line .s-t { color: var(--green); }
-  .line .s-u { color: var(--red); }
-  .line .by { color: var(--gold); }
-  .empty { padding: 26px 18px; color: var(--muted); text-align: center; }
-  mark { background: rgba(255,182,39,.25); color: inherit; border-radius: 3px; }
+  input::placeholder, textarea::placeholder { color: #a3a7b5; opacity: 1; }
+  input:focus, textarea:focus { outline: 3px solid var(--gold); outline-offset: 0; }
+  .btn {
+    display: inline-block; padding: 14px 24px 18px; border: 3px solid #000; background: var(--grass); color: #0c1a05; cursor: pointer;
+    font: 400 27px/1 var(--pixel); text-decoration: none; box-shadow: inset 0 -6px 0 #3f7a22, inset 3px 3px 0 #92d868;
+  }
+  .btn:hover { background: #74bd4a; }
+  .btn:active { transform: translateY(3px); box-shadow: inset 0 -3px 0 #3f7a22, inset 3px 3px 0 #92d868; }
+  .btn:disabled { filter: grayscale(1); cursor: wait; }
 
-  /* Application */
-  .apply { margin-top: 40px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 24px; }
-  .apply h2 { margin: 0 0 6px; font-size: 24px; }
-  .apply .lead { margin: 0 0 18px; color: var(--muted); }
-  form { display: grid; gap: 14px; }
-  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
-  @media (max-width: 600px) { .row { grid-template-columns: 1fr; } }
-  label { display: grid; gap: 6px; font-size: 14px; color: var(--muted); }
-  input[type=text], textarea {
-    width: 100%; padding: 12px 14px; border-radius: 10px; background: var(--bg); border: 1px solid var(--line);
-    color: var(--text); font: inherit; outline: none;
+  /* ---------- Spieler auf dem Boden ---------- */
+  .place-title { position: relative; text-shadow: 3px 3px 0 rgba(0,0,0,.55); }
+  .crowd {
+    position: relative; list-style: none; margin: 0; min-height: var(--row); padding: 0 max(12px, calc(50% - 620px));
+    display: flex; flex-wrap: wrap; justify-content: center;
+    background-size: 192px var(--row); background-position: 50% 0; image-rendering: pixelated;
   }
-  input[type=text]:focus, textarea:focus { border-color: var(--gold); }
-  textarea { min-height: 120px; resize: vertical; }
+  .player {
+    width: 206px; height: var(--row); padding: 0 5px 46px; display: flex; flex-direction: column; align-items: center; justify-content: flex-end;
+  }
+  .tag {
+    max-width: 100%; padding: 3px 8px 5px; background: rgba(0,0,0,.52); text-align: center;
+    font: 400 23px/1 var(--pixel); overflow-wrap: anywhere; text-shadow: 2px 2px 0 rgba(0,0,0,.6);
+  }
+  .tag b { display: block; font-weight: 400; font-size: 26px; }
+  .t { color: var(--green); } .u { color: var(--red); } .g { color: var(--gray); } .by { color: var(--gold); }
+  .player img, .you img { width: 100px; height: 150px; margin-top: 8px; object-fit: contain; object-position: 50% 100%; image-rendering: auto; }
+  .player:hover img { animation: hop .38s ease-out; }
+  @keyframes hop { 45% { transform: translateY(-20px); } }
+  .nobody { align-self: flex-end; margin-bottom: 74px; padding: 8px 14px; background: rgba(0,0,0,.52); }
+
+  /* ---------- Unter der Erde: Bewerbung ---------- */
+  .under { background-color: var(--stone); background-position: 50% 0, 50% 0; background-repeat: repeat-x, repeat; image-rendering: pixelated; padding: 190px 0 110px; }
+  .panel { display: grid; grid-template-columns: 1fr 250px; border: 4px solid #000; background: #2a2c35; box-shadow: inset 4px 4px 0 #545865, inset -4px -4px 0 #17181d; }
+  .panel form { padding: 36px; display: grid; gap: 20px; }
+  .panel p { margin: 0; color: #d3d6e0; }
+  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+  label { display: grid; gap: 7px; font-weight: 600; }
+  label input, label textarea { font-weight: 400; }
+  textarea { min-height: 130px; resize: vertical; }
+  .panel .btn { justify-self: start; }
+  .you { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; padding: 24px 12px 46px; margin: 4px 4px 4px 0; background: repeat-x 50% 100% / 192px var(--row), linear-gradient(#263477, var(--dusk)); image-rendering: pixelated; }
   .hp { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
-  button[type=submit] {
-    justify-self: start; padding: 13px 22px; border: 0; border-radius: 10px; background: var(--gold); color: #1a1200;
-    font: 700 16px var(--sans); cursor: pointer;
-  }
-  button[type=submit]:disabled { opacity: .5; cursor: not-allowed; }
-  .msg { padding: 12px 14px; border-radius: 10px; font-weight: 600; display: none; }
-  .msg.ok { display: block; background: rgba(61,220,107,.12); border: 1px solid rgba(61,220,107,.5); color: var(--green); }
-  .msg.err { display: block; background: rgba(255,92,92,.1); border: 1px solid rgba(255,92,92,.5); color: var(--red); }
+  .msg { display: none; padding: 12px 14px; border: 3px solid #000; font-weight: 600; }
+  .msg.ok { display: block; background: #17401a; color: #a9ffa9; }
+  .msg.err { display: block; background: #4a1519; color: #ffc4c4; }
 
-  footer { margin-top: 40px; color: var(--muted); font-size: 13px; text-align: center; }
-  footer a { color: var(--muted); }
+  /* ---------- Nether ---------- */
+  .nether { background: linear-gradient(#1d0407, #5a1015 70%, #7c1c12); }
+  .roof { height: 96px; background-repeat: repeat-x; background-position: 50% 0; image-rendering: pixelated; }
+  .nether .place-title { padding: 48px 0 24px; }
+  footer { background: var(--lava); color: #2b0c00; box-shadow: inset 0 9px 0 #ffd23f; padding: 34px 0 30px; font-size: 15px; }
+  footer .inner { display: flex; flex-wrap: wrap; gap: 6px 28px; justify-content: space-between; }
+  footer a { color: inherit; }
+
+  @media (max-width: 760px) {
+    .sky { padding-top: 48px; }
+    .moon { width: 64px; height: 64px; top: 20px; right: 20px; }
+    .player { width: 50%; }
+    .tag { font-size: 20px; padding-inline: 5px; } .tag b { font-size: 23px; }
+    .panel { grid-template-columns: 1fr; }
+    .panel form { padding: 26px 20px; }
+    .you { margin: 0 4px 4px; }
+    .pair { grid-template-columns: 1fr; }
+  }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } .player:hover img { animation: none; } }
 </style>
 </head>
 <body>
-<div class="wrap">
-  <header>
-    <div class="brand">
-      <h1><span class="t">Trusted</span> &amp; <span class="u">Untrusted</span></h1>
-      <p>The official trust list of <b>Fabio4303</b>. The same list the Trust Mod shows in-game.</p>
+
+<main>
+<section class="overworld" id="trusted">
+  <canvas id="stars" aria-hidden="true"></canvas>
+  <canvas class="moon" id="moon" width="8" height="8" aria-hidden="true"></canvas>
+  <div class="sky inner">
+    <h1>Fabio4303's trust list</h1>
+    <p class="intro">Look up a player before you trade or team up. The Trust Mod shows these same name tags in the game.</p>
+    <div class="find">
+      <input id="q" type="search" placeholder="Player name" maxlength="16" autocomplete="off" spellcheck="false" aria-label="Search for a player" aria-describedby="answer">
+      <a class="btn" href="#apply">Apply for trusted</a>
     </div>
-    <div class="status"><span class="dot" id="dot"></span><span id="status">loading …</span></div>
-  </header>
-
-  <div class="toolbar">
-    <div class="search">
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
-      <input id="q" type="search" placeholder="Search players …" autocomplete="off" aria-label="Search players">
-    </div>
-    <a class="apply-btn" href="#apply">Apply for Trusted</a>
+    <p class="answer" id="answer" role="status">Loading the list…</p>
+    <nav class="places" aria-label="Lists">
+      <a href="#trusted-list">Trusted players</a>
+      <a href="#untrusted">Untrusted players</a>
+    </nav>
   </div>
+  <div class="inner" id="trusted-list"><h2 class="place-title" id="ht">Trusted</h2></div>
+  <ul class="crowd" id="lt" aria-labelledby="ht"></ul>
+</section>
 
-  <div class="lists">
-    <section class="list trusted">
-      <h2>Trusted <span class="count" id="ct">0</span></h2>
-      <ul id="lt"></ul>
-    </section>
-    <section class="list untrusted">
-      <h2>Untrusted <span class="count" id="cu">0</span></h2>
-      <ul id="lu"></ul>
-    </section>
-  </div>
-
-  <section class="apply" id="apply">
-    <h2>Apply for Trusted</h2>
-    <p class="lead">Fabio4303 personally reviews every application.</p>
+<section class="under" id="apply">
+  <div class="panel inner">
     <form id="form" novalidate>
-      <div class="row">
+      <h2>Apply for trusted</h2>
+      <p>Fabio4303 personally reviews every application.</p>
+      <div class="pair">
         <label>Minecraft name
-          <input type="text" name="mc" required maxlength="16" pattern="[A-Za-z0-9_]{3,16}" placeholder="e.g. Steve" autocomplete="off">
+          <input type="text" name="mc" id="mc" required maxlength="16" placeholder="Steve" autocomplete="off" spellcheck="false">
         </label>
         <label>Discord name
-          <input type="text" name="discord" required maxlength="40" placeholder="e.g. steve123" autocomplete="off">
+          <input type="text" name="discord" required maxlength="40" placeholder="steve123" autocomplete="off" spellcheck="false">
         </label>
       </div>
       <label>Why do you want to be trusted?
-        <textarea name="why" required minlength="20" maxlength="1000" placeholder="Tell us a bit about yourself …"></textarea>
+        <textarea name="why" required maxlength="1000" placeholder="Who are you, and who already knows you?"></textarea>
       </label>
       <label class="hp" aria-hidden="true">Website <input type="text" name="website" tabindex="-1" autocomplete="off"></label>
       <div class="msg" id="msg" role="status"></div>
-      <button type="submit" id="send">Submit application</button>
+      <button class="btn" type="submit" id="send">Send application</button>
     </form>
-  </section>
+    <div class="you" id="you" aria-hidden="true"></div>
+  </div>
+</section>
 
-  <footer>
-    Updates automatically every 2 minutes · Heads by <a href="https://mc-heads.net" rel="noopener">mc-heads.net</a>
-  </footer>
-</div>
+<section class="nether" id="untrusted">
+  <div class="roof" id="roof"></div>
+  <div class="inner"><h2 class="place-title" id="hu">Untrusted</h2></div>
+  <ul class="crowd" id="lu" aria-labelledby="hu"></ul>
+</section>
+</main>
+
+<footer>
+  <div class="inner">
+    <span id="status">Loading the list…</span>
+    <span>Player skins from <a href="https://mc-heads.net" rel="noopener">mc-heads.net</a>. Not affiliated with Mojang or Microsoft.</span>
+  </div>
+</footer>
 
 <script>
 // ===== Einstellungen =====
@@ -173,74 +190,114 @@ const LIST_URL = "https://raw.githubusercontent.com/fabio4303/trustmod-list/main
 const APPLY_URL = "https://trustmod-apply.trustmod-apply.workers.dev"; // Cloudflare Worker (kennt den Discord-Webhook geheim)
 const REFRESH_MS = 2 * 60 * 1000;
 
-let players = [];
-let lastOk = null;
-
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
+// ===== Blöcke selber zeichnen (eigene Pixel-Texturen, keine Bilder nötig) =====
+let seed = 4303;
+const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+const pick = (a) => a[Math.floor(rnd() * a.length)];
+const C = {
+  grass: ["#63a83c", "#6fb845", "#569634", "#7cc552"],
+  dirt: ["#714d31", "#7f583a", "#5f3f28", "#8a6444"],
+  stone: ["#41444e", "#464953", "#3b3e47", "#41444e", "#4c505b"],
+  rack: ["#5d1a1f", "#6d2327", "#4b1217", "#7b2d2e"]
+};
+function tile(w, h, colorAt) {
+  const c = document.createElement("canvas"); c.width = w; c.height = h;
+  const g = c.getContext("2d");
+  for (let x = 0; x < w; x++) {
+    const edge = Math.floor(rnd() * 3);
+    for (let y = 0; y < h; y++) { const col = colorAt(x, y, edge); if (col) { g.fillStyle = col; g.fillRect(x, y, 1, 1); } }
+  }
+  return `url(${c.toDataURL()})`;
+}
+// Eine Kachel ist so hoch wie eine Spieler-Reihe (92 Pixel x 3), der Boden sitzt unten.
+const grassRow = tile(64, 92, (x, y, e) => y < 76 ? null : y < 79 + e ? pick(C.grass) : pick(C.dirt));
+const rackRow = tile(64, 92, (x, y) => y < 76 ? null : y === 76 ? "#96403c" : pick(C.rack));
+$("lt").style.backgroundImage = grassRow;
+$("lu").style.backgroundImage = rackRow;
+$("you").style.backgroundImage = grassRow + ", linear-gradient(#263477, #4c5ea8)";
+const dirtTop = tile(64, 32, (x, y, e) => y < 22 + e * 3 + (x >> 3) % 3 * 2 ? pick(C.dirt) : null);
+const stone = tile(64, 64, () => pick(C.stone));
+$("apply").style.backgroundImage = dirtTop + ", " + stone;
+$("apply").style.backgroundSize = "192px 96px, 192px 192px";
+$("roof").style.backgroundImage = tile(64, 32, (x, y, e) => y < 12 + e * 4 + (x >> 2) % 4 * 2 ? pick(C.rack) : null);
+$("roof").style.backgroundSize = "192px 96px";
+
+(function sky() {
+  const s = $("stars"), g = s.getContext("2d"); s.width = 480; s.height = 130;
+  const fit = () => { s.width = Math.ceil(innerWidth / 4); seed = 77; for (let i = 0; i < s.width / 3; i++) { const x = Math.floor(rnd() * s.width), y = Math.floor(rnd() * rnd() * 130), left = Math.max(0, (innerWidth - 1160) / 8); if (y > 13 && x > left && x < left + 215) continue; g.fillStyle = `rgba(255,255,255,${(.25 + rnd() * .7).toFixed(2)})`; g.fillRect(x, y, 1, 1); } };
+  fit(); addEventListener("resize", fit);
+  const m = $("moon").getContext("2d");
+  m.fillStyle = "#e9edf7"; m.fillRect(0, 0, 8, 8);
+  m.fillStyle = "#c3cbe0"; [[1,1,2,2],[5,2,1,1],[4,5,2,1],[2,6,1,1],[6,6,1,1],[6,4,1,1]].forEach(r => m.fillRect(...r));
+})();
+
 // ===== Liste laden (gleiche Datei wie die Mod) =====
+let players = [], lastOk = null, failed = false;
+
 async function load() {
   try {
-    // Zeitstempel pro Minute umgeht den GitHub-Cache, ohne GitHub zu überlasten
     const res = await fetch(LIST_URL + "?t=" + Math.floor(Date.now() / 60000), { cache: "no-store" });
     if (!res.ok) throw new Error("HTTP " + res.status);
     const data = await res.json();
-    players = Array.isArray(data) ? data.filter(p => p && p.name && (p.status === "trusted" || p.status === "untrusted")) : [];
-    lastOk = new Date();
-    $("dot").classList.remove("off");
-    render();
+    const next = Array.isArray(data) ? data.filter(p => p && p.name && (p.status === "trusted" || p.status === "untrusted")) : [];
+    const changed = !lastOk || JSON.stringify(next) !== JSON.stringify(players);
+    players = next; lastOk = new Date(); failed = false;
+    if (changed) render();
   } catch (e) {
-    $("dot").classList.add("off");
+    failed = true;
+    if (!lastOk) $("answer").textContent = "The list could not be loaded. Check your connection, the page tries again in 2 minutes.";
   }
-  updateStatus();
+  const time = lastOk && lastOk.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+  $("status").textContent = !lastOk ? "The list could not be loaded."
+    : failed ? `No connection. Showing the list from ${time}.` : `List updated at ${time}. It refreshes every 2 minutes.`;
 }
 
-function updateStatus() {
-  $("status").textContent = lastOk
-    ? "updated " + lastOk.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })
-    : "Could not load the list";
-}
-
-function highlight(name, q) {
-  if (!q) return esc(name);
-  const i = name.toLowerCase().indexOf(q);
-  if (i < 0) return esc(name);
-  return esc(name.slice(0, i)) + "<mark>" + esc(name.slice(i, i + q.length)) + "</mark>" + esc(name.slice(i + q.length));
-}
-
-function item(p, q) {
-  const trusted = p.status === "trusted";
-  const name = encodeURIComponent(p.name);
-  return `<li>
-    <img src="https://mc-heads.net/avatar/${name}/40" alt="" loading="lazy"
-         onerror="this.onerror=null;this.src='https://minotar.net/helm/${name}/40'">
-    <div class="who">
-      <div class="name">${highlight(p.name, q)}</div>
-      <div class="line"><span class="${trusted ? "s-t" : "s-u"}">${trusted ? "Trusted" : "Untrusted"}</span> by <span class="by">${esc(p.by || "Fabio4303")}</span></div>
-    </div>
-  </li>`;
-}
+const statusLine = (p) => {
+  const t = p.status === "trusted";
+  return `<span class="${t ? "t" : "u"}">${t ? "Trusted" : "Untrusted"}</span> <span class="g">by</span> <span class="by">${esc(p.by || "Fabio4303")}</span>`;
+};
+const skin = (name, lazy) => {
+  const n = encodeURIComponent(name);
+  return `<img src="https://mc-heads.net/body/${n}/100" alt="" width="100" height="150"${lazy ? ' loading="lazy"' : ""} onerror="this.onerror=null;this.src='https://minotar.net/armor/body/${n}/100.png'">`;
+};
+const figure = (p, i) => `<li class="player"><div class="tag">${statusLine(p)}<b>${esc(p.name)}</b></div>${skin(p.name, i > 11)}</li>`;
 
 function render() {
-  const q = $("q").value.trim().toLowerCase();
-  const match = (p) => !q || p.name.toLowerCase().includes(q);
-  const sort = (a, b) => a.name.localeCompare(b.name, "en", { sensitivity: "base" });
-  const t = players.filter(p => p.status === "trusted").sort(sort);
-  const u = players.filter(p => p.status === "untrusted").sort(sort);
-  const tf = t.filter(match), uf = u.filter(match);
-  $("ct").textContent = q ? `${tf.length}/${t.length}` : t.length;
-  $("cu").textContent = q ? `${uf.length}/${u.length}` : u.length;
-  const none = (txt) => `<li class="empty">${txt}</li>`;
-  $("lt").innerHTML = tf.length ? tf.map(p => item(p, q)).join("") : none(q ? "No match" : "Nobody yet");
-  $("lu").innerHTML = uf.length ? uf.map(p => item(p, q)).join("") : none(q ? "No match" : "Nobody yet");
+  const typed = $("q").value.trim(), q = typed.toLowerCase();
+  const hits = players.filter(p => p.name.toLowerCase().includes(q))
+    .sort((a, b) => a.name.localeCompare(b.name, "en", { sensitivity: "base" }));
+  for (const [status, list, head, word] of [["trusted", "lt", "ht", "trusted"], ["untrusted", "lu", "hu", "untrusted"]]) {
+    const all = players.filter(p => p.status === status).length;
+    const mine = hits.filter(p => p.status === status);
+    $(head).textContent = q ? `${mine.length} of ${all} ${word} players` : `${all} ${word} player${all === 1 ? "" : "s"}`;
+    $(list).innerHTML = mine.length ? mine.map(figure).join("")
+      : `<li class="nobody">${q ? `No ${word} player matches “${esc(typed)}”.` : `Nobody is ${word} yet.`}</li>`;
+  }
+  const exact = players.find(p => p.name.toLowerCase() === q);
+  $("answer").innerHTML = !q ? "" 
+    : exact ? `<strong>${esc(exact.name)}</strong> is on the list: ${statusLine(exact)}`
+    : hits.length ? `${hits.length} player${hits.length === 1 ? "" : "s"} with “${esc(typed)}” in the name.`
+    : `<strong>${esc(typed)}</strong> is not on the list, neither trusted nor untrusted.`;
 }
 
-$("q").addEventListener("input", render);
+$("q").addEventListener("input", () => { if (lastOk) render(); });
 load();
 setInterval(load, REFRESH_MS);
-setInterval(updateStatus, 30000);
 document.addEventListener("visibilitychange", () => { if (!document.hidden && lastOk && Date.now() - lastOk > 60000) load(); });
+
+// ===== Vorschau neben dem Formular: der eigene Skin =====
+let previewTimer;
+function preview() {
+  const typed = $("mc").value.trim();
+  const name = /^[A-Za-z0-9_]{3,16}$/.test(typed) ? typed : "";
+  const p = name && players.find(x => x.name.toLowerCase() === name.toLowerCase());
+  $("you").innerHTML = `<div class="tag">${p ? statusLine(p) : `<span class="g">Not on the list yet</span>`}<b>${esc(name || "You")}</b></div>${skin(name || "MHF_Steve")}`;
+}
+$("mc").addEventListener("input", () => { clearTimeout(previewTimer); previewTimer = setTimeout(preview, 500); });
+preview();
 
 // ===== Bewerbung =====
 const form = $("form"), msg = $("msg"), send = $("send");
@@ -255,25 +312,24 @@ form.addEventListener("submit", async (e) => {
     why: (f.get("why") || "").trim(),
     website: f.get("website") || ""
   };
-  if (!/^[A-Za-z0-9_]{3,16}$/.test(data.mc)) return show("Please enter a valid Minecraft name (3–16 characters: letters, numbers, _).", false);
-  if (data.discord.length < 2) return show("Please enter your Discord name.", false);
-  if (data.why.length < 20) return show("Please write at least 20 characters under “Why”.", false);
-  if (!APPLY_URL) return show("Applications open soon – the form is being set up.", false);
+  if (!/^[A-Za-z0-9_]{3,16}$/.test(data.mc)) return show("Enter your Minecraft name: 3 to 16 letters, numbers or _.", false);
+  if (data.discord.length < 2) return show("Enter your Discord name.", false);
+  if (data.why.length < 20) return show("Write at least 20 characters about why you want to be trusted.", false);
 
-  send.disabled = true; send.textContent = "Sending …";
+  send.disabled = true; send.textContent = "Sending…";
   try {
     const res = await fetch(APPLY_URL, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) });
     const out = await res.json().catch(() => ({}));
     if (res.ok) {
-      form.reset();
+      form.reset(); preview();
       show("Application sent!", true);
     } else {
-      show(out.error || "Sending failed. Please try again later.", false);
+      show(out.error || "The application was not sent. Try again later.", false);
     }
   } catch {
-    show("No connection. Please try again later.", false);
+    show("No connection. Check your internet and try again.", false);
   } finally {
-    send.disabled = false; send.textContent = "Submit application";
+    send.disabled = false; send.textContent = "Send application";
   }
 });
 </script>
