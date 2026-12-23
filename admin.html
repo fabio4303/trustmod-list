@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <meta name="referrer" content="no-referrer">
-<!-- Diese Seite darf nur mit GitHub reden. So kann der Token nirgendwo anders hin. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src data: https://mc-heads.net; connect-src https://api.github.com; base-uri 'none'; form-action 'none'">
-<title>Edit the trust list</title>
+<!-- Diese Seite darf nur mit unserem Cloudflare Worker reden. So kann das Passwort nirgendwo anders hin. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src data: https://mc-heads.net; connect-src https://trustmod-apply.trustmod-apply.workers.dev; base-uri 'none'; form-action 'none'">
+<title>Admin panel</title>
 <meta name="theme-color" content="#41444e">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8' shape-rendering='crispEdges'><rect width='8' height='8' fill='%23714d31'/><path d='M0 0h8v3H7V2H6v2H5V3H3v1H2V3H1v1H0z' fill='%2363a83c'/></svg>">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Onest:wght@400;600&family=Jersey+10&display=swap">
@@ -35,7 +35,6 @@
     width: 100%; padding: 13px 15px; border: 3px solid #000; border-radius: 0; background: #1b1d24; color: #fff; font: inherit; font-weight: 400; box-shadow: inset 3px 3px 0 #0d0e12;
   }
   input::placeholder { color: #a3a7b5; opacity: 1; }
-  input[type=file] { font: inherit; font-weight: 400; max-width: 100%; }
   .check { display: flex; align-items: center; gap: 10px; }
   .check input { width: 22px; height: 22px; accent-color: var(--grass); flex: none; }
   .actions { display: flex; flex-wrap: wrap; gap: 12px; }
@@ -62,14 +61,12 @@
 </head>
 <body>
 <main>
-  <header><h1>Edit the trust list</h1><a href="./">Back to the list</a></header>
+  <header><h1>Admin panel</h1><a href="./">Back to the list</a></header>
   <div class="msg" id="msg" role="status" hidden></div>
 
   <form class="panel" id="login" hidden>
     <h2>Sign in</h2>
-    <p>Choose your <strong>trustmod-admin.json</strong> file from the config folder, or paste the token. It stays in this browser and is only sent to GitHub.</p>
-    <label>Admin file <input type="file" id="file" accept=".json,application/json"></label>
-    <label>Or GitHub token <input type="password" id="token" autocomplete="off" placeholder="github_pat_…"></label>
+    <label>Password <input type="password" id="password" autocomplete="current-password"></label>
     <label class="check"><input type="checkbox" id="keep"> Stay signed in on this device</label>
     <div class="actions"><button class="good" type="submit">Sign in</button></div>
   </form>
@@ -98,100 +95,65 @@
 </main>
 
 <script>
-const API = "https://api.github.com/repos/fabio4303/trustmod-list/contents/trusted.json";
-const KEY = "trustmod-token", BY_KEY = "trustmod-by", DEFAULT_BY = "Fabio4303";
+const API = "https://trustmod-apply.trustmod-apply.workers.dev/admin/"; // prüft das Passwort und ändert die Liste
+const KEY = "trustmod-session", BY_KEY = "trustmod-by", DEFAULT_BY = "Fabio4303";
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const same = (a, b) => a.toLowerCase() === b.toLowerCase();
 
-let token = sessionStorage.getItem(KEY) || localStorage.getItem(KEY) || "";
+// Alte Version der Seite hat den Token gespeichert: weg damit
+sessionStorage.removeItem("trustmod-token"); localStorage.removeItem("trustmod-token");
+
+let session = sessionStorage.getItem(KEY) || localStorage.getItem(KEY) || "";
 let players = [], busy = false;
 
 function say(text, kind) { $("msg").hidden = !text; $("msg").textContent = text || ""; $("msg").className = "msg " + (kind || ""); }
 
-// ===== GitHub =====
-class ApiError extends Error { constructor(status) { super("HTTP " + status); this.status = status; } }
-function explain(e) {
-  if (!(e instanceof ApiError)) return e.message && e.message.startsWith("!") ? e.message.slice(1) : "No connection to GitHub. Check your internet and try again.";
-  if (e.status === 401) return "GitHub does not accept this token. It is wrong or expired.";
-  if (e.status === 403 || e.status === 404) return "This token is not allowed to change the list, or GitHub is limiting requests right now.";
-  if (e.status === 409 || e.status === 422) return "Someone else changed the list at the same moment. Try again.";
-  return "GitHub answered with error " + e.status + ". Try again later.";
-}
-const headers = () => ({ Authorization: "Bearer " + token, Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28" });
-
-async function fetchList() {
-  const res = await fetch(API, { headers: headers(), cache: "no-store" });
-  if (!res.ok) throw new ApiError(res.status);
-  const o = await res.json();
-  const bytes = Uint8Array.from(atob(o.content.replace(/\s/g, "")), c => c.charCodeAt(0));
-  const list = JSON.parse(new TextDecoder().decode(bytes));
-  // Lieber abbrechen als eine kaputte Liste überschreiben
-  if (!Array.isArray(list)) throw new Error("!The list on GitHub is damaged. Nothing was changed.");
-  return { list, sha: o.sha };
+// ===== Worker =====
+async function call(action, data) {
+  let res, out;
+  try {
+    res = await fetch(API + action, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ session, ...data }) });
+    out = await res.json();
+  } catch { throw new Error("No connection. Check your internet and try again."); }
+  if (!res.ok) {
+    if (res.status === 401 && action !== "login") signOut();
+    throw new Error(out.error || "Something went wrong. Try again later.");
+  }
+  return out;
 }
 
-async function putList(list, sha, message) {
-  const sorted = [...list].sort((a, b) => a.name.toLowerCase() < b.name.toLowerCase() ? -1 : 1);
-  const bytes = new TextEncoder().encode(JSON.stringify(sorted, null, 2) + "\n");
-  let bin = ""; bytes.forEach(b => bin += String.fromCharCode(b));
-  const res = await fetch(API, { method: "PUT", headers: { ...headers(), "Content-Type": "application/json" }, body: JSON.stringify({ message, content: btoa(bin), sha }) });
-  if (!res.ok) throw new ApiError(res.status);
-  return sorted;
-}
-
-// Immer zuerst die neuste Liste holen, dann ändern. So geht nichts verloren, was im Spiel gesetzt wurde.
-async function change(edit, message, done) {
+async function change(action, data, done) {
   if (busy) return false;
   busy = true; lock(); say("Saving…", "wait");
   try {
-    for (let attempt = 1; ; attempt++) {
-      const { list, sha } = await fetchList();
-      try { players = await putList(edit(list), sha, message); break; }
-      catch (e) { if (!(e.status === 409 && attempt < 3)) throw e; }
-    }
+    players = (await call(action, data)).players;
     say(done + " Players see it in a few minutes.", "ok");
     return true;
-  } catch (e) { say(explain(e), "err"); return false; }
+  } catch (e) { say(e.message, "err"); return false; }
   finally { busy = false; render(); lock(); }
 }
 function lock() { document.querySelectorAll("#editor button").forEach(b => b.disabled = busy); }
 
-const setPlayer = (name, status, by) => change(
-  list => [...list.filter(p => !same(p.name, name)), { name, status, by }],
-  `${status} ${name} by ${by}`, `${name} is now ${status}.`);
+const setPlayer = (name, status, by) => change("set", { name, status, by }, `${name} is now ${status}.`);
 
 // ===== Anmelden =====
-async function open() {
-  say("Loading the list…", "wait");
-  try {
-    players = (await fetchList()).list;
-    $("login").hidden = true; $("editor").hidden = false; say(""); render();
-    return true;
-  } catch (e) {
-    if (e.status === 401) forget();
-    $("login").hidden = false; $("editor").hidden = true; say(explain(e), "err");
-    return false;
-  }
-}
-function forget() { token = ""; sessionStorage.removeItem(KEY); localStorage.removeItem(KEY); }
+function show(signedIn) { $("login").hidden = signedIn; $("editor").hidden = !signedIn; }
+function signOut() { session = ""; players = []; sessionStorage.removeItem(KEY); localStorage.removeItem(KEY); show(false); }
 
 $("login").addEventListener("submit", async (e) => {
   e.preventDefault();
-  let value = $("token").value.trim();
-  const file = $("file").files[0];
-  if (!value && file) {
-    try { value = String(JSON.parse(await file.text()).token || "").trim(); }
-    catch { return say("This file could not be read. Choose trustmod-admin.json.", "err"); }
-  }
-  if (!/^[A-Za-z0-9_]{20,}$/.test(value)) return say("No token found. Choose trustmod-admin.json or paste the token.", "err");
-  token = value;
-  if (await open()) {
-    ($("keep").checked ? localStorage : sessionStorage).setItem(KEY, token);
-    $("login").reset();
-  } else token = "";
+  const password = $("password").value, keep = $("keep").checked, button = $("login").querySelector("button");
+  if (!password) return say("Enter the password.", "err");
+  button.disabled = true; say("Signing in…", "wait");
+  try {
+    const out = await call("login", { password, keep });
+    session = out.session; players = out.players;
+    (keep ? localStorage : sessionStorage).setItem(KEY, session);
+    $("login").reset(); say(""); show(true); render();
+  } catch (e) { say(e.message, "err"); $("password").select(); }
+  finally { button.disabled = false; }
 });
-$("logout").addEventListener("click", () => { forget(); players = []; $("editor").hidden = true; $("login").hidden = false; say("You are signed out.", "ok"); });
+$("logout").addEventListener("click", () => { signOut(); say("You are signed out.", "ok"); });
 
 // ===== Spieler hinzufügen =====
 $("by").value = localStorage.getItem(BY_KEY) || DEFAULT_BY;
@@ -219,7 +181,7 @@ $("add").addEventListener("submit", async (e) => {
   const status = e.submitter?.dataset.status || "trusted";
   const name = finalName(), by = $("by").value.trim() || DEFAULT_BY;
   if (!name) return say("Enter a player name.", "err");
-  if ($("bedrock").checked ? !/^[^\s<>"'&\\]{2,16}$/.test(name) : !/^[A-Za-z0-9_]{1,16}$/.test(name))
+  if ($("bedrock").checked ? !/^[.*!+~-][\p{L}\p{N}_]{1,15}$/u.test(name) : !/^[A-Za-z0-9_]{1,16}$/.test(name))
     return say($("bedrock").checked ? "This Bedrock name has characters that do not work." : "Java names only have letters, numbers and _. For Bedrock players, tick “Bedrock player”.", "err");
   if (!/^[A-Za-z0-9_.\-]{1,32}$/.test(by)) return say("“By” can only have letters, numbers, dots, - and _.", "err");
   localStorage.setItem(BY_KEY, by);
@@ -253,10 +215,13 @@ $("list").addEventListener("click", (e) => {
     setTimeout(() => { if (b.isConnected && !busy) { delete b.dataset.sure; b.textContent = "Remove"; b.className = ""; } }, 4000);
     return;
   }
-  change(list => list.filter(x => !same(x.name, name)), `remove ${name}`, `${name} was removed.`);
+  change("remove", { name }, `${name} was removed.`);
 });
 
-if (token) open(); else $("login").hidden = false;
+if (session) {
+  say("Loading the list…", "wait");
+  call("list").then(out => { players = out.players; say(""); show(true); render(); }).catch(e => { show(false); say(e.message, "err"); });
+} else show(false);
 </script>
 </body>
 </html>

@@ -12,6 +12,8 @@
  *  - verstecktes "website"-Feld: Bots fuellen es aus -> wird still verworfen
  */
 
+import { handleAdmin } from "./admin.js";
+
 const ALLOWED_ORIGINS = [
   "https://fabio4303.github.io",
 ];
@@ -38,7 +40,6 @@ export default {
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
     if (request.method !== "POST") return json({ error: "Only POST is allowed." }, 405);
     if (!ALLOWED_ORIGINS.includes(origin)) return json({ error: "Not allowed." }, 403);
-    if (!env.DISCORD_WEBHOOK) return json({ error: "The server is not set up yet." }, 500);
 
     let data;
     try {
@@ -48,6 +49,11 @@ export default {
     } catch {
       return json({ error: "Invalid request." }, 400);
     }
+
+    const path = new URL(request.url).pathname;
+    if (path.startsWith("/admin/")) return handleAdmin(path, data || {}, request, env, json);
+
+    if (!env.DISCORD_WEBHOOK) return json({ error: "The server is not set up yet." }, 500);
 
     // Honeypot: Menschen sehen dieses Feld nicht. Ist es gefuellt -> Bot. So tun, als waere alles ok.
     if (data.website) return json({ ok: true });

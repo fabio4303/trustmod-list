@@ -9,3 +9,9 @@ workers_dev = true
 [[kv_namespaces]]
 binding = "APPLY_KV"
 id = "04d16289e7fc4a66a65812a401f8d711"
+
+# Passwort-Schutz: hoechstens 5 Login-Versuche pro Minute und IP-Adresse
+[[ratelimits]]
+name = "LOGIN_LIMIT"
+namespace_id = "4303"
+simple = { limit = 5, period = 60 }
