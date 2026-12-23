@@ -104,6 +104,8 @@
   textarea { min-height: 130px; resize: vertical; }
   .panel .btn { justify-self: start; }
   .you { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; padding: 24px 12px 46px; margin: 4px 4px 4px 0; background: repeat-x 50% 100% / 192px var(--row), linear-gradient(#263477, var(--dusk)); image-rendering: pixelated; }
+  .check { display: flex; align-items: center; gap: 10px; }
+  .check input { width: 22px; height: 22px; flex: none; accent-color: var(--grass); box-shadow: none; }
   .hp { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
   .msg { display: none; padding: 12px 14px; border: 3px solid #000; font-weight: 600; }
   .msg.ok { display: block; background: #17401a; color: #a9ffa9; }
@@ -163,12 +165,14 @@
       <p>Fabio4303 personally reviews every application.</p>
       <div class="pair">
         <label>Minecraft name
-          <input type="text" name="mc" id="mc" required maxlength="16" placeholder="Steve" autocomplete="off" spellcheck="false">
+          <input type="text" name="mc" id="mc" required maxlength="20" placeholder="Steve" autocomplete="off" spellcheck="false">
         </label>
         <label>Discord name
           <input type="text" name="discord" required maxlength="40" placeholder="steve123" autocomplete="off" spellcheck="false">
         </label>
       </div>
+      <label class="check"><input type="checkbox" id="bedrock"> I play on Bedrock (phone, console or Windows edition)</label>
+      <p id="bedrock-hint" hidden></p>
       <label>Why do you want to be trusted?
         <textarea name="why" required maxlength="1000" placeholder="Who are you, and who already knows you?"></textarea>
       </label>
@@ -308,13 +312,27 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden && la
 
 // ===== Vorschau neben dem Formular: der eigene Skin =====
 let previewTimer;
+const JAVA_NAME = /^[A-Za-z0-9_]{3,16}$/, BEDROCK_NAME = /^[.*!+~-][\p{L}\p{N}_]{1,15}$/u;
+// Bedrock-Spieler heissen auf Java-Servern ".Name": Leerzeichen werden zu _, höchstens 16 Zeichen.
+function applyName() {
+  let n = $("mc").value.trim();
+  if ($("bedrock").checked && n) {
+    n = n.replace(/\s+/g, "_");
+    if (/^[\p{L}\p{N}_]/u.test(n)) n = "." + n;
+    n = n.slice(0, 16);
+  }
+  return n;
+}
+const validName = (n) => ($("bedrock").checked ? BEDROCK_NAME : JAVA_NAME).test(n);
 function preview() {
-  const typed = $("mc").value.trim();
-  const name = /^[A-Za-z0-9_]{3,16}$/.test(typed) ? typed : "";
+  const typed = applyName(), name = validName(typed) ? typed : "";
+  $("bedrock-hint").hidden = !$("bedrock").checked;
+  $("bedrock-hint").textContent = name ? `On Java servers your name is ${name}` : "Enter your Xbox name above. The dot in front is added for you.";
   const p = name && players.find(x => x.name.toLowerCase() === name.toLowerCase());
   $("you").innerHTML = `<div class="tag">${isBoss(name) ? bossLine : p ? statusLine(p) : `<span class="g">Not on the list yet</span>`}<b>${esc(name || "You")}</b></div>${skin(name || "MHF_Steve")}`;
 }
 $("mc").addEventListener("input", () => { clearTimeout(previewTimer); previewTimer = setTimeout(preview, 500); });
+$("bedrock").addEventListener("change", preview);
 preview();
 
 // ===== Bewerbung =====
@@ -325,12 +343,14 @@ form.addEventListener("submit", async (e) => {
   e.preventDefault();
   const f = new FormData(form);
   const data = {
-    mc: (f.get("mc") || "").trim(),
+    mc: applyName(),
     discord: (f.get("discord") || "").trim(),
     why: (f.get("why") || "").trim(),
     website: f.get("website") || ""
   };
-  if (!/^[A-Za-z0-9_]{3,16}$/.test(data.mc)) return show("Enter your Minecraft name: 3 to 16 letters, numbers or _.", false);
+  if (!validName(data.mc)) return show($("bedrock").checked
+    ? "Enter your Xbox name. It can only have letters, numbers and spaces."
+    : "Enter your Minecraft name: 3 to 16 letters, numbers or _. If you play on Bedrock, tick the box.", false);
   if (data.discord.length < 2) return show("Enter your Discord name.", false);
   if (data.why.length < 20) return show("Write at least 20 characters about why you want to be trusted.", false);
 

@@ -18,6 +18,10 @@ const ALLOWED_ORIGINS = [
 const IP_COOLDOWN_S = 60 * 60;        // 1 Stunde
 const NAME_COOLDOWN_S = 24 * 60 * 60; // 1 Tag
 
+// Java: Steve    Bedrock (Geyser/Floodgate): .Steve, manche Server nehmen ein anderes Zeichen als den Punkt
+const JAVA_NAME = /^[A-Za-z0-9_]{3,16}$/;
+const BEDROCK_NAME = /^[.*!+~-][\p{L}\p{N}_]{1,15}$/u;
+
 export default {
   async fetch(request, env) {
     const origin = request.headers.get("Origin") || "";
@@ -52,7 +56,8 @@ export default {
     const discord = String(data.discord || "").trim();
     const why = String(data.why || "").trim();
 
-    if (!/^[A-Za-z0-9_]{3,16}$/.test(mc)) return json({ error: "Invalid Minecraft name." }, 400);
+    const bedrock = BEDROCK_NAME.test(mc);
+    if (!bedrock && !JAVA_NAME.test(mc)) return json({ error: "Invalid Minecraft name." }, 400);
     if (discord.length < 2 || discord.length > 40) return json({ error: "Invalid Discord name." }, 400);
     if (why.length < 20 || why.length > 1000) return json({ error: "Please write 20 to 1000 characters under “Why”." }, 400);
 
@@ -79,7 +84,9 @@ export default {
           { name: "Discord-Name", value: clean(discord), inline: true },
           { name: "Warum?", value: clean(why).slice(0, 1024) },
         ],
-        footer: { text: "Annehmen im Spiel mit: /trust " + mc },
+        footer: { text: bedrock
+          ? "Bedrock-Spieler. Annehmen auf der Webseite: fabio4303.github.io/trustmod-list/admin.html"
+          : "Annehmen im Spiel mit: /trust " + mc },
         timestamp: new Date().toISOString(),
       }],
     };
