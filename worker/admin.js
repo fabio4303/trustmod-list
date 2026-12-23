@@ -194,12 +194,18 @@ async function ownerAction(path, data, env, config, me) {
     case "/admin/undo": return undo(env, String(data.sha || ""));
     case "/admin/team/add": {
       const name = String(data.name || "").trim();
-      if (!JAVA_NAME.test(name)) throw new Denied(400, "Enter the Minecraft name of the helper: letters, numbers and _.");
+      if (!JAVA_NAME.test(name)) throw new Denied(400, "Enter a name for the login: letters, numbers and _.");
       if (keyOf(name) === keyOf(OWNER)) throw new Denied(400, "You are the owner and already have your own password.");
-      if (config.helpers.some(h => keyOf(h.name) === keyOf(name))) throw new Denied(409, `${name} is already a helper.`);
+      if (config.helpers.some(h => keyOf(h.name) === keyOf(name))) throw new Denied(409, `${name} already has a login.`);
       if (config.helpers.length >= MAX_HELPERS) throw new Denied(400, `You can have at most ${MAX_HELPERS} helpers.`);
-      const password = newPassword();
-      config.helpers.push({ id: hex(crypto.getRandomValues(new Uint8Array(6))), name, hash: await hash(password), created: Date.now() });
+      // Eigenes Passwort vom Chef oder ein zufaelliges
+      const own = secret(data.password), password = own || newPassword();
+      if (own && (own.length < MIN_PASSWORD || own.length > 64)) throw new Denied(400, `The password needs ${MIN_PASSWORD} to 64 characters.`);
+      if (own === secret(env.ADMIN_PASSWORD)) throw new Denied(400, "This is your own password. Choose a different one for the team.");
+      if (own && keyOf(own).includes(keyOf(name)) && own.length < name.length + 8) throw new Denied(400, "This password is too easy to guess. Do not build it from the name.");
+      const taken = await hash(password);
+      if (config.helpers.some(h => h.hash === taken)) throw new Denied(409, "Another login already has this password. Choose a different one.");
+      config.helpers.push({ id: hex(crypto.getRandomValues(new Uint8Array(6))), name, hash: taken, created: Date.now() });
       return answer({ password });
     }
     case "/admin/team/password": {

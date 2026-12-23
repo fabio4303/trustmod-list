@@ -51,8 +51,9 @@
   .boss img { width: 160px; height: 240px; margin-top: 10px; object-fit: contain; object-position: 50% 100%; }
   .gold { width: 192px; height: 48px; margin-top: -4px; background-size: 48px 48px; image-rendering: pixelated; }
 
-  .admin { position: absolute; top: 14px; left: 0; color: #fff; text-underline-offset: 5px; }
-  .admin:hover { color: var(--gold); }
+  .logins { position: absolute; top: 14px; left: 0; display: flex; gap: 24px; }
+  .logins a { color: #fff; text-underline-offset: 5px; }
+  .logins a:hover { color: var(--gold); }
 
   .find { display: flex; flex-wrap: wrap; gap: 12px; max-width: min(760px, 100% - 280px); }
   .find input { flex: 1 1 280px; min-width: 0; }
@@ -149,7 +150,7 @@
   <canvas id="stars" aria-hidden="true"></canvas>
   <canvas class="moon" id="moon" width="8" height="8" aria-hidden="true"></canvas>
   <div class="sky inner">
-    <a class="admin" href="admin.html">Admin panel</a>
+    <nav class="logins" aria-label="Sign in"><a href="admin.html">Admin login</a><a href="admin.html#team">Team login</a></nav>
     <h1>Fabio4303's trust list</h1>
     <p class="intro">Look up a player before you trade or team up. The Trust Mod shows these same name tags in the game.</p>
     <div class="find">

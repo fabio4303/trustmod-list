@@ -78,10 +78,11 @@
 
   <form class="panel" id="login" hidden>
     <h2>Sign in</h2>
-    <p>Fabio4303 and the helpers sign in here, each with their own password.</p>
+    <p id="login-info"></p>
     <label>Password <input type="password" id="password" autocomplete="current-password"></label>
     <label class="check"><input type="checkbox" id="keep"> Stay signed in on this device</label>
     <div class="actions"><button class="good" type="submit">Sign in</button></div>
+    <a id="other-login"></a>
   </form>
 
   <div id="editor" hidden>
@@ -133,24 +134,28 @@
 
     <div data-page="team" hidden>
       <form class="panel" id="team-add">
-        <h2>Add a helper</h2>
-        <p>Every helper gets an own password. With it they sign in on this page, but can do less than you:</p>
+        <h2>Create a team login</h2>
+        <p>Give the password to your people. They use “Team login” on the website and can do less than you:</p>
         <ul class="rules">
           <li>They can add players, always with a reason, and change only the players they added.</li>
           <li>They cannot remove players, change yours, touch protected players or see this page.</li>
           <li>They can make 30 changes per day.</li>
         </ul>
-        <label>Minecraft name of the helper <input type="text" id="helper-name" maxlength="16" autocomplete="off" spellcheck="false" placeholder="Steve"></label>
-        <div class="actions"><button class="good" type="submit">Create password</button></div>
+        <div class="pair">
+          <label>Name <input type="text" id="helper-name" maxlength="16" autocomplete="off" spellcheck="false" placeholder="Team"></label>
+          <label>Password <input type="text" id="helper-pw" maxlength="64" autocomplete="off" spellcheck="false" placeholder="Empty: a safe one is made"></label>
+        </div>
+        <p>The name is shown as “by” on the list. Use “Team” for one shared login, or a Minecraft name for one person.</p>
+        <div class="actions"><button class="good" type="submit">Create login</button></div>
         <div class="secret" id="secret" hidden>
           <span id="secret-for"></span>
           <code id="secret-code"></code>
-          <span>Copy it now. For safety it is shown only this one time.</span>
+          <span>Copy it now. It is shown only this one time.</span>
           <div class="actions"><button type="button" class="good" id="copy">Copy password</button><button type="button" id="secret-close">Done</button></div>
         </div>
       </form>
       <section class="panel plain">
-        <h2 id="team-count">Helpers</h2>
+        <h2 id="team-count">Team logins</h2>
         <ul id="team"></ul>
         <div class="end"><button type="button" id="pause"></button><span id="pause-info"></span></div>
       </section>
@@ -221,10 +226,15 @@ const SOON = " Players see it in a few minutes.";
 const setPlayer = (name, status, by, reason = "") => change("set", { name, status, by, reason }, `${name} is now ${status}.${SOON}`);
 
 // ===== Anmelden =====
+const teamPage = () => location.hash === "#team";
+addEventListener("hashchange", () => { if ($("editor").hidden) { say(""); show(false); $("password").focus(); } });
 function show(signedIn) {
   $("login").hidden = signedIn; $("editor").hidden = !signedIn;
-  const owner = isOwner() || !signedIn;
-  $("title").textContent = document.title = owner ? "Admin panel" : "Team panel";
+  const owner = signedIn ? isOwner() : !teamPage();
+  $("title").textContent = document.title = signedIn ? (owner ? "Admin panel" : "Team panel") : owner ? "Admin login" : "Team login";
+  $("login-info").textContent = owner ? "This login is for Fabio4303." : "Sign in with the password you got from Fabio4303.";
+  $("other-login").textContent = owner ? "Go to the team login" : "Go to the admin login";
+  $("other-login").href = owner ? "#team" : "#";
   $("tabs").hidden = $("by-field").hidden = !owner;
   $("helper-info").hidden = owner;
   $("hello").textContent = "Hi " + me.name;
@@ -353,10 +363,10 @@ $("list").addEventListener("click", async (e) => {
 const when = (t) => new Date(t).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 function renderTeam() {
   const h = me.helpers;
-  $("team-count").textContent = `${h.length} helper${h.length === 1 ? "" : "s"}`;
+  $("team-count").textContent = `${h.length} team login${h.length === 1 ? "" : "s"}`;
   $("team").innerHTML = h.map(x => `<li data-id="${esc(x.id)}"><div><div class="name">${esc(x.name)}</div><div class="line g">Added ${when(x.created)}</div></div>
     <div class="actions"><button type="button" data-do="password" aria-label="New password for ${esc(x.name)}">New password</button><button type="button" data-do="remove" aria-label="Remove helper ${esc(x.name)}">Remove</button></div></li>`).join("")
-    || "<li><span>Nobody yet. Add your first helper above.</span></li>";
+    || "<li><span>No team login yet. Create the first one above.</span></li>";
   $("pause").textContent = me.paused ? "Let the team work again" : "Pause the team";
   $("pause").className = me.paused ? "good" : "";
   $("pause-info").textContent = me.paused ? "The team is paused. No helper can sign in or change anything." : "Pausing locks out all helpers at once.";
@@ -372,10 +382,11 @@ $("copy").addEventListener("click", async () => {
 });
 $("team-add").addEventListener("submit", async (e) => {
   e.preventDefault();
-  const name = $("helper-name").value.trim();
-  if (!/^[A-Za-z0-9_]{1,16}$/.test(name)) return say("Enter the Minecraft name of the helper: letters, numbers and _.", "err");
-  const out = await change("team/add", { name }, `${name} is a helper now.`);
-  if (out) { $("helper-name").value = ""; showSecret(name, out.password); }
+  const name = $("helper-name").value.trim(), password = $("helper-pw").value.trim();
+  if (!/^[A-Za-z0-9_]{1,16}$/.test(name)) return say("Enter a name for the login: letters, numbers and _.", "err");
+  if (password && password.length < 10) return say("The password needs at least 10 characters. Or leave it empty.", "err");
+  const out = await change("team/add", { name, password }, `The login ${name} is ready.`);
+  if (out) { $("helper-name").value = $("helper-pw").value = ""; showSecret(name, out.password); }
 });
 $("team").addEventListener("click", async (e) => {
   const b = e.target.closest("button"); if (!b || busy) return;
@@ -384,7 +395,7 @@ $("team").addEventListener("click", async (e) => {
     if (!sure(b, "Old one stops. Sure?")) return;
     const out = await change("team/password", { id }, `${name} has a new password. The old one does not work anymore.`);
     if (out) showSecret(name, out.password);
-  } else if (sure(b, "Really remove?")) change("team/remove", { id }, `${name} is not a helper anymore. The players they added stay on the list.`);
+  } else if (sure(b, "Really remove?")) change("team/remove", { id }, `${name} cannot sign in anymore. The players added with this login stay on the list.`);
 });
 $("pause").addEventListener("click", () => change("team/pause", { paused: !me.paused }, me.paused ? "The team can work again." : "The team is paused."));
 
@@ -408,7 +419,10 @@ $("changes").addEventListener("click", async (e) => {
 
 if (session) {
   say("Loading the list…", "wait");
-  call("list").then(out => { take(out); say(""); show(true); render(); renderTeam(); }).catch(e => { show(false); say(e.message, "err"); });
+  call("list").then(out => {
+    // Über "Team login" gekommen, aber als Chef angemeldet: das Team-Login zeigen
+    if (teamPage() && out.role === "owner") { say(""); return show(false); }
+    take(out); say(""); show(true); render(); renderTeam(); }).catch(e => { show(false); say(e.message, "err"); });
 } else show(false);
 </script>
 </body>
