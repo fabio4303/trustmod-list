@@ -31,7 +31,7 @@
   .panel p { margin: 0; color: #d3d6e0; }
   .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
   label { display: grid; gap: 7px; font-weight: 600; }
-  input[type=text], input[type=password], input[type=search] {
+  input[type=text], input[type=password], input[type=search], select {
     width: 100%; padding: 13px 15px; border: 3px solid #000; border-radius: 0; background: #1b1d24; color: #fff; font: inherit; font-weight: 400; box-shadow: inset 3px 3px 0 #0d0e12;
   }
   input::placeholder { color: #a3a7b5; opacity: 1; }
@@ -54,45 +54,115 @@
   .t { color: var(--green); } .u { color: var(--red); } .g { color: var(--gray); } .by { color: var(--gold); }
   .why { margin-top: 5px; color: #d3d6e0; overflow-wrap: anywhere; }
   .edit { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr auto; gap: 12px; align-items: end; }
+  .tabs { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 24px; }
+  .tabs button[aria-current=true] { background: var(--gold); box-shadow: inset 0 -5px 0 #b87400, inset 3px 3px 0 #ffd27a; }
+  .search { display: grid; grid-template-columns: 1fr 220px; gap: 12px; }
+  .rules { margin: 0; padding-left: 22px; list-style: disc; color: #d3d6e0; }
+  .rules li { display: list-item; padding: 2px 0; border: 0; }
+  .plain li { grid-template-columns: 1fr auto; }
+  .secret { border: 3px solid #000; background: #17401a; padding: 18px; display: grid; gap: 12px; }
+  .secret code { font: 400 32px/1.1 var(--pixel); color: var(--gold); overflow-wrap: anywhere; user-select: all; }
+  .end { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; }
+  .end span { color: #d3d6e0; }
   .result { color: #fff !important; } .result b { font: 400 25px/1 var(--pixel); color: var(--gold); }
   @media (max-width: 640px) {
-    .panel { padding: 24px 18px; } .pair { grid-template-columns: 1fr; }
-    li { grid-template-columns: 48px 1fr; } li .actions { grid-column: 1 / -1; } .edit { grid-template-columns: 1fr; }
+    .panel { padding: 24px 18px; } .pair, .search { grid-template-columns: 1fr; }
+    li { grid-template-columns: 48px 1fr; } .plain li { grid-template-columns: 1fr; } li .actions { grid-column: 1 / -1; } .edit { grid-template-columns: 1fr; }
   }
 </style>
 </head>
 <body>
 <main>
-  <header><h1>Admin panel</h1><a href="./">Back to the list</a></header>
+  <header><h1 id="title">Admin panel</h1><a href="./">Back to the list</a></header>
   <div class="msg" id="msg" role="status" hidden></div>
 
   <form class="panel" id="login" hidden>
     <h2>Sign in</h2>
+    <p>Fabio4303 and the helpers sign in here, each with their own password.</p>
     <label>Password <input type="password" id="password" autocomplete="current-password"></label>
     <label class="check"><input type="checkbox" id="keep"> Stay signed in on this device</label>
     <div class="actions"><button class="good" type="submit">Sign in</button></div>
   </form>
 
   <div id="editor" hidden>
-    <form class="panel" id="add">
-      <h2>Add a player</h2>
-      <div class="pair">
-        <label>Player name <input type="text" id="name" maxlength="20" autocomplete="off" spellcheck="false" placeholder="Steve"></label>
-        <label>By <input type="text" id="by" maxlength="32" autocomplete="off" spellcheck="false"></label>
-      </div>
-      <label class="check"><input type="checkbox" id="bedrock"> Bedrock player</label>
-      <p id="hint" class="result" hidden></p>
-      <label>Reason (optional, everyone can read it) <input type="text" id="reason" maxlength="200" autocomplete="off" placeholder="Scammed a player in a trade"></label>
-      <div class="actions">
-        <button class="good" type="submit" data-status="trusted">Add as trusted</button>
-        <button class="bad" type="submit" data-status="untrusted">Add as untrusted</button>
-      </div>
-    </form>
-    <section class="panel">
-      <h2 id="count">Players</h2>
-      <input type="search" id="q" placeholder="Search players" aria-label="Search players" autocomplete="off">
-      <ul id="list"></ul>
+    <nav class="tabs" id="tabs" aria-label="Sections">
+      <button type="button" data-tab="players">Players</button>
+      <button type="button" data-tab="team">Team</button>
+      <button type="button" data-tab="changes">Recent changes</button>
+    </nav>
+
+    <div data-page="players">
+      <section class="panel" id="helper-info" hidden>
+        <h2 id="hello"></h2>
+        <ul class="rules">
+          <li>You can add players as trusted or untrusted. A reason is needed.</li>
+          <li>You can change the players you added yourself.</li>
+          <li>Only Fabio4303 can remove players or change the others.</li>
+          <li>You can make 30 changes per day.</li>
+        </ul>
+      </section>
+      <form class="panel" id="add">
+        <h2>Add a player</h2>
+        <div class="pair">
+          <label>Player name <input type="text" id="name" maxlength="20" autocomplete="off" spellcheck="false" placeholder="Steve"></label>
+          <label id="by-field">By <input type="text" id="by" maxlength="32" autocomplete="off" spellcheck="false"></label>
+        </div>
+        <label class="check"><input type="checkbox" id="bedrock"> Bedrock player</label>
+        <p id="hint" class="result" hidden></p>
+        <label><span id="reason-label"></span> <input type="text" id="reason" maxlength="200" autocomplete="off" placeholder="Scammed a player in a trade"></label>
+        <div class="actions">
+          <button class="good" type="submit" data-status="trusted">Add as trusted</button>
+          <button class="bad" type="submit" data-status="untrusted">Add as untrusted</button>
+        </div>
+      </form>
+      <section class="panel">
+        <h2 id="count">Players</h2>
+        <div class="search">
+          <input type="search" id="q" placeholder="Search players" aria-label="Search players" autocomplete="off">
+          <select id="filter" aria-label="Show">
+            <option value="all">All players</option>
+            <option value="trusted">Trusted</option>
+            <option value="untrusted">Untrusted</option>
+            <option value="noreason">Without a reason</option>
+            <option value="mine">Set by me</option>
+          </select>
+        </div>
+        <ul id="list"></ul>
+      </section>
+    </div>
+
+    <div data-page="team" hidden>
+      <form class="panel" id="team-add">
+        <h2>Add a helper</h2>
+        <p>Every helper gets an own password. With it they sign in on this page, but can do less than you:</p>
+        <ul class="rules">
+          <li>They can add players, always with a reason, and change only the players they added.</li>
+          <li>They cannot remove players, change yours, touch protected players or see this page.</li>
+          <li>They can make 30 changes per day.</li>
+        </ul>
+        <label>Minecraft name of the helper <input type="text" id="helper-name" maxlength="16" autocomplete="off" spellcheck="false" placeholder="Steve"></label>
+        <div class="actions"><button class="good" type="submit">Create password</button></div>
+        <div class="secret" id="secret" hidden>
+          <span id="secret-for"></span>
+          <code id="secret-code"></code>
+          <span>Copy it now. For safety it is shown only this one time.</span>
+          <div class="actions"><button type="button" class="good" id="copy">Copy password</button><button type="button" id="secret-close">Done</button></div>
+        </div>
+      </form>
+      <section class="panel plain">
+        <h2 id="team-count">Helpers</h2>
+        <ul id="team"></ul>
+        <div class="end"><button type="button" id="pause"></button><span id="pause-info"></span></div>
+      </section>
+    </div>
+
+    <section class="panel plain" data-page="changes" hidden>
+      <h2>Recent changes</h2>
+      <p>Changes from this page and from the game. Undo brings back how the player was before.</p>
+      <ul id="changes"></ul>
+      <div class="actions"><button type="button" id="reload">Load again</button></div>
     </section>
+
     <button type="button" id="logout">Sign out</button>
   </div>
 </main>
@@ -107,7 +177,12 @@ const esc = (s) => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt
 sessionStorage.removeItem("trustmod-token"); localStorage.removeItem("trustmod-token");
 
 let session = sessionStorage.getItem(KEY) || localStorage.getItem(KEY) || "";
-let players = [], busy = false, editing = ""; // editing: bei wem das Grund-Feld offen ist
+let players = [], busy = false;
+let me = { role: "helper", name: "", locked: [], helpers: [], paused: false }; // was der Server über den Login sagt
+let editing = null; // offenes Grund-Feld: { name, status }
+const isOwner = () => me.role === "owner";
+const locked = (name) => me.locked.includes(name.toLowerCase());
+const mine = (p) => (p.by || DEFAULT_BY).toLowerCase() === me.name.toLowerCase();
 
 function say(text, kind) { $("msg").hidden = !text; $("msg").textContent = text || ""; $("msg").className = "msg " + (kind || ""); }
 
@@ -125,25 +200,45 @@ async function call(action, data) {
   return out;
 }
 
+function take(out) {
+  if (out.players) players = out.players;
+  if (out.role) me = { helpers: [], paused: false, ...out, players: undefined, session: undefined, password: undefined };
+}
 async function change(action, data, done) {
-  if (busy) return false;
-  busy = true; lock(); say("Saving…", "wait");
+  if (busy) return null;
+  busy = true; lockButtons(); say("Saving…", "wait");
   try {
     const out = await call(action, data);
-    players = out.players;
+    take(out);
     if (out.warning) say(out.warning, "err"); else say(done, "ok");
-    return true;
-  } catch (e) { say(e.message, "err"); return false; }
-  finally { busy = false; render(); lock(); }
+    return out;
+  } catch (e) { say(e.message, "err"); return null; }
+  finally { busy = false; render(); renderTeam(); lockButtons(); }
 }
-function lock() { document.querySelectorAll("#editor button").forEach(b => b.disabled = busy); }
+function lockButtons() { document.querySelectorAll("#editor button:not(.tabs button)").forEach(b => b.disabled = busy); }
 
 const SOON = " Players see it in a few minutes.";
 const setPlayer = (name, status, by, reason = "") => change("set", { name, status, by, reason }, `${name} is now ${status}.${SOON}`);
 
 // ===== Anmelden =====
-function show(signedIn) { $("login").hidden = signedIn; $("editor").hidden = !signedIn; }
-function signOut() { session = ""; players = []; editing = ""; sessionStorage.removeItem(KEY); localStorage.removeItem(KEY); show(false); }
+function show(signedIn) {
+  $("login").hidden = signedIn; $("editor").hidden = !signedIn;
+  const owner = isOwner() || !signedIn;
+  $("title").textContent = document.title = owner ? "Admin panel" : "Team panel";
+  $("tabs").hidden = $("by-field").hidden = !owner;
+  $("helper-info").hidden = owner;
+  $("hello").textContent = "Hi " + me.name;
+  $("reason-label").textContent = owner ? "Reason (optional, everyone can read it)" : "Reason (everyone can read it)";
+  $("secret").hidden = true; $("secret-code").textContent = "";
+  openTab("players");
+}
+function openTab(tab) {
+  document.querySelectorAll("[data-page]").forEach(p => p.hidden = p.dataset.page !== tab);
+  document.querySelectorAll("[data-tab]").forEach(b => b.setAttribute("aria-current", b.dataset.tab === tab));
+  if (tab === "changes") loadChanges();
+}
+$("tabs").addEventListener("click", (e) => { const t = e.target.dataset.tab; if (t) { say(""); openTab(t); } });
+function signOut() { session = ""; players = []; editing = null; $("changes").innerHTML = ""; sessionStorage.removeItem(KEY); localStorage.removeItem(KEY); show(false); }
 
 $("login").addEventListener("submit", async (e) => {
   e.preventDefault();
@@ -152,9 +247,9 @@ $("login").addEventListener("submit", async (e) => {
   button.disabled = true; say("Signing in…", "wait");
   try {
     const out = await call("login", { password, keep });
-    session = out.session; players = out.players;
+    session = out.session; take(out);
     (keep ? localStorage : sessionStorage).setItem(KEY, session);
-    $("login").reset(); say(""); show(true); render();
+    $("login").reset(); say(""); show(true); render(); renderTeam();
   } catch (e) { say(e.message, "err"); $("password").select(); }
   finally { button.disabled = false; }
 });
@@ -184,61 +279,136 @@ $("name").addEventListener("input", hint); $("bedrock").addEventListener("change
 $("add").addEventListener("submit", async (e) => {
   e.preventDefault();
   const status = e.submitter?.dataset.status || "trusted";
-  const name = finalName(), by = $("by").value.trim() || DEFAULT_BY;
+  const name = finalName(), by = isOwner() ? $("by").value.trim() || DEFAULT_BY : me.name;
   if (!name) return say("Enter a player name.", "err");
   if ($("bedrock").checked ? !/^[.*!+~-][\p{L}\p{N}_]{1,15}$/u.test(name) : !/^[A-Za-z0-9_]{1,16}$/.test(name))
     return say($("bedrock").checked ? "This Bedrock name has characters that do not work." : "Java names only have letters, numbers and _. For Bedrock players, tick “Bedrock player”.", "err");
   if (!/^[A-Za-z0-9_.\-]{1,32}$/.test(by)) return say("“By” can only have letters, numbers, dots, - and _.", "err");
-  localStorage.setItem(BY_KEY, by);
+  if (!isOwner() && $("reason").value.trim().length < 3) return say(`Write why ${name} is ${status}.`, "err");
+  if (isOwner()) localStorage.setItem(BY_KEY, by);
   if (await setPlayer(name, status, by, $("reason").value.trim())) { $("name").value = $("reason").value = ""; hint(); $("name").focus(); }
 });
 
 // ===== Liste =====
+const FILTER = { all: () => true, trusted: p => p.status === "trusted", untrusted: p => p.status === "untrusted", noreason: p => !p.reason, mine };
 function render() {
-  const q = $("q").value.trim().toLowerCase();
-  const shown = players.filter(p => p.name.toLowerCase().includes(q)).sort((a, b) => a.name.localeCompare(b.name, "en", { sensitivity: "base" }));
-  $("count").textContent = q ? `${shown.length} of ${players.length} players` : `${players.length} player${players.length === 1 ? "" : "s"}`;
+  const q = $("q").value.trim().toLowerCase(), f = $("filter").value;
+  const shown = players.filter(p => p.name.toLowerCase().includes(q) && FILTER[f](p)).sort((a, b) => a.name.localeCompare(b.name, "en", { sensitivity: "base" }));
+  $("count").textContent = shown.length < players.length ? `${shown.length} of ${players.length} players` : `${players.length} player${players.length === 1 ? "" : "s"}`;
   $("list").innerHTML = shown.map(p => {
-    const t = p.status === "trusted", n = esc(p.name);
+    const t = p.status === "trusted", n = esc(p.name), safe = locked(p.name), open = editing?.name === p.name;
+    const btn = (act, text, label, cls = "", more = "") => `<button type="button" data-do="${act}" class="${cls}" aria-label="${label}"${more}>${text}</button>`;
+    const buttons = !isOwner() && (safe || !mine(p)) ? "" : btn("reason", "Reason", "Reason for " + n, "", ` aria-expanded="${open}"`)
+      + btn("flip", `Make ${t ? "untrusted" : "trusted"}`, `Make ${n} ${t ? "untrusted" : "trusted"}`, t ? "bad" : "good")
+      + (isOwner() ? btn("lock", safe ? "Unprotect" : "Protect", `${safe ? "Unprotect" : "Protect"} ${n}`) + btn("remove", "Remove", "Remove " + n) : "");
     return `<li data-name="${n}"><img src="https://mc-heads.net/avatar/${encodeURIComponent(p.name)}/48" alt="" loading="lazy">
-      <div><div class="name">${n}</div><div class="line"><span class="${t ? "t" : "u"}">${t ? "Trusted" : "Untrusted"}</span> <span class="g">by</span> <span class="by">${esc(p.by || DEFAULT_BY)}</span></div>${p.reason ? `<div class="why">${esc(p.reason)}</div>` : ""}</div>
-      <div class="actions"><button type="button" data-do="reason" aria-expanded="${editing === p.name}" aria-label="Reason for ${n}">Reason</button><button type="button" data-do="flip" class="${t ? "bad" : "good"}" aria-label="Make ${n} ${t ? "untrusted" : "trusted"}">Make ${t ? "untrusted" : "trusted"}</button><button type="button" data-do="remove" aria-label="Remove ${n}">Remove</button></div>${editing !== p.name ? "" : `
-      <form class="edit"><label>Why is ${n} ${p.status}? <input type="text" maxlength="200" autocomplete="off" value="${esc(p.reason || "")}"></label><button class="good" type="submit">Save reason</button></form>`}</li>`;
-  }).join("") || `<li><span></span><span>${q ? "No player matches." : "The list is empty. Add the first player above."}</span></li>`;
+      <div><div class="name">${n}</div><div class="line"><span class="${t ? "t" : "u"}">${t ? "Trusted" : "Untrusted"}</span> <span class="g">by</span> <span class="by">${esc(p.by || DEFAULT_BY)}</span>${safe ? ' <span class="g">(protected)</span>' : ""}</div>${p.reason ? `<div class="why">${esc(p.reason)}</div>` : ""}</div>
+      <div class="actions">${buttons}</div>${!open ? "" : `
+      <form class="edit"><label>Why is ${n} ${editing.status}? <input type="text" maxlength="200" autocomplete="off" value="${esc(editing.status === p.status ? p.reason || "" : "")}"></label><button class="good" type="submit">${editing.status === p.status ? "Save reason" : "Make " + editing.status}</button></form>`}</li>`;
+  }).join("") || `<li><span></span><span>${players.length ? "No player matches." : "The list is empty. Add the first player above."}</span></li>`;
 }
-$("q").addEventListener("input", render);
-function openReason(name) { editing = name; render(); $("list").querySelector(".edit input")?.focus(); }
+$("q").addEventListener("input", render); $("filter").addEventListener("change", render);
+function openReason(name, status) { editing = name ? { name, status } : null; render(); $("list").querySelector(".edit input")?.focus(); }
 
 $("list").addEventListener("submit", async (e) => {
   e.preventDefault();
-  const name = e.target.closest("li").dataset.name, reason = e.target.querySelector("input").value.trim();
-  if (busy) return;
-  if (await change("reason", { name, reason }, (reason ? `The reason for ${name} is saved.` : `The reason for ${name} is gone.`) + SOON)) { editing = ""; render(); }
+  if (busy || !editing) return;
+  const { name, status } = editing, reason = e.target.querySelector("input").value.trim();
+  if (!isOwner() && reason.length < 3) return say(`Write why ${name} is ${status}.`, "err");
+  const flips = players.find(p => p.name === name)?.status !== status;
+  const ok = flips ? await setPlayer(name, status, me.name, reason)
+    : await change("reason", { name, reason }, (reason ? `The reason for ${name} is saved.` : `The reason for ${name} is gone.`) + SOON);
+  if (ok) { editing = null; render(); }
   else { const f = $("list").querySelector(".edit input"); if (f) f.value = reason; } // Text nicht verlieren
 });
+
+/** Gefährliche Knöpfe brauchen zwei Klicks. Gibt beim zweiten true zurück. */
+function sure(b, question) {
+  if (b.dataset.sure) return true;
+  const text = b.textContent, cls = b.className;
+  b.dataset.sure = "1"; b.textContent = question; b.className = "bad";
+  setTimeout(() => { if (b.isConnected && !busy) { delete b.dataset.sure; b.textContent = text; b.className = cls; } }, 4000);
+  return false;
+}
 
 $("list").addEventListener("click", async (e) => {
   const b = e.target.closest("button"); if (!b || busy) return;
   const name = b.closest("li").dataset.name, p = players.find(x => x.name === name); if (!p || !b.dataset.do) return;
-  if (b.dataset.do === "reason") return openReason(editing === name ? "" : name);
-  if (b.dataset.do === "flip") {
-    const by = $("by").value.trim();
-    // Der alte Grund passt nicht mehr zum neuen Status: gleich nach einem neuen fragen
-    if (await setPlayer(name, p.status === "trusted" ? "untrusted" : "trusted", /^[A-Za-z0-9_.\-]{1,32}$/.test(by) ? by : DEFAULT_BY)) openReason(name);
-    return;
+  const other = p.status === "trusted" ? "untrusted" : "trusted";
+  switch (b.dataset.do) {
+    case "reason": return editing?.name === name ? openReason() : openReason(name, p.status);
+    case "flip": {
+      if (!isOwner()) return openReason(name, other); // Helfer: zuerst der Grund
+      const by = $("by").value.trim();
+      // Der alte Grund passt nicht mehr zum neuen Status: gleich nach einem neuen fragen
+      if (await setPlayer(name, other, /^[A-Za-z0-9_.\-]{1,32}$/.test(by) ? by : DEFAULT_BY)) openReason(name, other);
+      return;
+    }
+    case "lock": return change("lock", { name, locked: !locked(name) }, locked(name) ? `Helpers can change ${name} again if they added this player.` : `${name} is protected. Helpers cannot change this player.`);
+    case "remove": if (sure(b, "Really remove?")) change("remove", { name }, `${name} was removed.${SOON}`);
   }
-  // Entfernen braucht zwei Klicks
-  if (!b.dataset.sure) {
-    b.dataset.sure = "1"; b.textContent = "Really remove?"; b.className = "bad";
-    setTimeout(() => { if (b.isConnected && !busy) { delete b.dataset.sure; b.textContent = "Remove"; b.className = ""; } }, 4000);
-    return;
-  }
-  change("remove", { name }, `${name} was removed.${SOON}`);
+});
+
+// ===== Team (nur Chef) =====
+const when = (t) => new Date(t).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+function renderTeam() {
+  const h = me.helpers;
+  $("team-count").textContent = `${h.length} helper${h.length === 1 ? "" : "s"}`;
+  $("team").innerHTML = h.map(x => `<li data-id="${esc(x.id)}"><div><div class="name">${esc(x.name)}</div><div class="line g">Added ${when(x.created)}</div></div>
+    <div class="actions"><button type="button" data-do="password" aria-label="New password for ${esc(x.name)}">New password</button><button type="button" data-do="remove" aria-label="Remove helper ${esc(x.name)}">Remove</button></div></li>`).join("")
+    || "<li><span>Nobody yet. Add your first helper above.</span></li>";
+  $("pause").textContent = me.paused ? "Let the team work again" : "Pause the team";
+  $("pause").className = me.paused ? "good" : "";
+  $("pause-info").textContent = me.paused ? "The team is paused. No helper can sign in or change anything." : "Pausing locks out all helpers at once.";
+}
+function showSecret(name, password) {
+  $("secret-for").textContent = `Password for ${name}:`; $("secret-code").textContent = password;
+  $("copy").textContent = "Copy password"; $("secret").hidden = false; $("secret").scrollIntoView({ block: "center" });
+}
+$("secret-close").addEventListener("click", () => { $("secret").hidden = true; $("secret-code").textContent = ""; });
+$("copy").addEventListener("click", async () => {
+  try { await navigator.clipboard.writeText($("secret-code").textContent); $("copy").textContent = "Copied!"; }
+  catch { getSelection().selectAllChildren($("secret-code")); $("copy").textContent = "Press Ctrl + C"; }
+});
+$("team-add").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const name = $("helper-name").value.trim();
+  if (!/^[A-Za-z0-9_]{1,16}$/.test(name)) return say("Enter the Minecraft name of the helper: letters, numbers and _.", "err");
+  const out = await change("team/add", { name }, `${name} is a helper now.`);
+  if (out) { $("helper-name").value = ""; showSecret(name, out.password); }
+});
+$("team").addEventListener("click", async (e) => {
+  const b = e.target.closest("button"); if (!b || busy) return;
+  const id = b.closest("li").dataset.id, name = me.helpers.find(h => h.id === id)?.name;
+  if (b.dataset.do === "password") {
+    if (!sure(b, "Old one stops. Sure?")) return;
+    const out = await change("team/password", { id }, `${name} has a new password. The old one does not work anymore.`);
+    if (out) showSecret(name, out.password);
+  } else if (sure(b, "Really remove?")) change("team/remove", { id }, `${name} is not a helper anymore. The players they added stay on the list.`);
+});
+$("pause").addEventListener("click", () => change("team/pause", { paused: !me.paused }, me.paused ? "The team can work again." : "The team is paused."));
+
+// ===== Letzte Änderungen (nur Chef) =====
+async function loadChanges() {
+  $("changes").innerHTML = "<li><span>Loading…</span></li>";
+  try {
+    const { activity } = await call("activity");
+    const text = { trusted: '<span class="t">trusted</span>', untrusted: '<span class="u">untrusted</span>', remove: "removed", undo: "change undone", "edit reason": "reason changed" };
+    $("changes").innerHTML = activity.map(c => `<li data-sha="${esc(c.sha)}" data-name="${esc(c.name)}"><div><div class="name">${esc(c.name)}</div>
+      <div class="line">${text[c.action]}${c.by ? ` <span class="g">by</span> <span class="by">${esc(c.by)}</span>` : ""} <span class="g">${when(c.at)}</span></div></div>
+      <div class="actions">${c.action === "edit reason" ? "" : `<button type="button" aria-label="Undo this change of ${esc(c.name)}">Undo</button>`}</div></li>`).join("") || "<li><span>No changes yet.</span></li>";
+  } catch (e) { $("changes").innerHTML = `<li><span>${esc(e.message)}</span></li>`; }
+}
+$("reload").addEventListener("click", loadChanges);
+$("changes").addEventListener("click", async (e) => {
+  const b = e.target.closest("button"); if (!b || busy || !sure(b, "Really undo?")) return;
+  const { sha, name } = b.closest("li").dataset;
+  if (await change("undo", { sha }, `The change of ${name} is undone.${SOON}`)) loadChanges();
 });
 
 if (session) {
   say("Loading the list…", "wait");
-  call("list").then(out => { players = out.players; say(""); show(true); render(); }).catch(e => { show(false); say(e.message, "err"); });
+  call("list").then(out => { take(out); say(""); show(true); render(); renderTeam(); }).catch(e => { show(false); say(e.message, "err"); });
 } else show(false);
 </script>
 </body>

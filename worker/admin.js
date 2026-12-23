@@ -10,11 +10,19 @@
  *   { "name kleingeschrieben": { "status": "untrusted", "reason": "..." } }
  * Ein Grund gilt nur, solange der Status noch derselbe ist.
  *
+ * Zwei Arten von Login:
+ *   owner   das Passwort oben. Darf alles.
+ *   helper  eigenes Passwort pro Helfer, der Chef erstellt es im Panel. Darf Spieler nur mit Grund hinzufuegen
+ *           und nur eigene Eintraege aendern, nichts entfernen, hoechstens HELPER_LIMIT Aenderungen pro Tag.
+ * Helfer (nur der Hash vom Passwort) und geschuetzte Spieler stehen in Cloudflare KV unter "admin:config".
+ *
  * Nach dem Login bekommt der Browser nur einen Ausweis mit Ablaufzeit, nie das Passwort oder den Token.
  */
-const API = "https://api.github.com/repos/fabio4303/trustmod-list/contents/";
+const API = "https://api.github.com/repos/fabio4303/trustmod-list/";
 const LIST = "trusted.json", REASONS = "reasons.json";
 const MAX_REASON = 200;
+const OWNER = "Fabio4303";
+const CONFIG = "admin:config", HELPER_LIMIT = 30, MAX_HELPERS = 20;
 const JAVA_NAME = /^[A-Za-z0-9_]{1,16}$/;
 const BEDROCK_NAME = /^[.*!+~-][\p{L}\p{N}_]{1,15}$/u;
 const BY_NAME = /^[A-Za-z0-9_.\-]{1,32}$/;
@@ -37,20 +45,41 @@ function equal(a, b) {
   for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
   return diff === 0;
 }
-async function makeSession(env, keep) {
-  const until = Date.now() + (keep ? 30 * 24 : 12) * HOURS;
-  return until + "." + await sign(env, "session:" + until);
+/** Ausweis: "Ablaufzeit.Unterschrift" (Chef) oder "Ablaufzeit.Helfer.Unterschrift". */
+async function makeSession(env, keep, who = "") {
+  const text = Date.now() + (keep ? 30 * 24 : 12) * HOURS + (who ? "." + who : "");
+  return text + "." + await sign(env, "session:" + text);
 }
-async function validSession(env, session) {
-  const [until, mac] = String(session || "").split(".");
-  if (!/^\d+$/.test(until) || !mac || Number(until) < Date.now()) return false;
-  return equal(mac, await sign(env, "session:" + until));
+const badge = (h) => h.id + "-" + h.hash.slice(0, 16); // neues Passwort -> alter Ausweis gilt nicht mehr
+/** Wer ist das? { role: "owner" | "helper", name, id } oder null. */
+async function whoIs(env, session, config) {
+  const parts = String(session || "").split("."), mac = parts.pop(), [until, who] = parts;
+  if (parts.length < 1 || parts.length > 2 || !/^\d+$/.test(until) || Number(until) < Date.now()) return null;
+  if (!equal(mac, await sign(env, "session:" + parts.join(".")))) return null;
+  if (parts.length === 1) return { role: "owner", name: OWNER };
+  const h = config.helpers.find(x => badge(x) === who);
+  return h && !config.paused ? { role: "helper", name: h.name, id: h.id } : null;
 }
+
+async function readConfig(env) {
+  return { paused: false, helpers: [], locked: [], ...await env.APPLY_KV.get(CONFIG, "json") };
+}
+const saveConfig = (env, config) => env.APPLY_KV.put(CONFIG, JSON.stringify(config));
+/** 20 zufaellige Zeichen ohne verwechselbare (0/o, 1/l): nicht zu erraten, darum reicht ein einfacher Hash. */
+function newPassword() {
+  const abc = "abcdefghijkmnpqrstuvwxyz23456789";
+  const c = [...crypto.getRandomValues(new Uint8Array(20))].map(b => abc[b % 32]).join("");
+  return c.match(/.{5}/g).join("-");
+}
+const hash = async (text) => hex(await crypto.subtle.digest("SHA-256", enc.encode(text)));
+
+/** Nicht erlaubt oder nicht moeglich: der Text geht so ans Panel. */
+class Denied extends Error { constructor(status, text) { super(text); this.status = status; } }
 
 class GitHubError extends Error { constructor(status) { super("GitHub " + status); this.status = status; } }
 
-async function github(env, file, init = {}) {
-  const res = await fetch(API + file, {
+async function github(env, path, init = {}) {
+  const res = await fetch(API + path, {
     ...init,
     headers: {
       "Authorization": "Bearer " + secret(env.GITHUB_TOKEN),
@@ -63,8 +92,8 @@ async function github(env, file, init = {}) {
   if (!res.ok) throw new GitHubError(res.status);
   return res.json();
 }
-async function read(env, file) {
-  const o = await github(env, file);
+async function read(env, file, ref = "") {
+  const o = await github(env, "contents/" + file + (ref && "?ref=" + ref));
   const bytes = Uint8Array.from(atob(o.content.replace(/\s/g, "")), c => c.charCodeAt(0));
   const data = JSON.parse(new TextDecoder().decode(bytes));
   // nie eine kaputte Datei ueberschreiben
@@ -82,10 +111,6 @@ function merge(list, reasons) {
     return r && r.status === p.status ? { ...p, reason: r.reason } : p;
   });
 }
-async function players(env) {
-  const [list, reasons] = await Promise.all([readList(env), readReasons(env)]);
-  return merge(list, reasons);
-}
 /** Immer zuerst die neuste Datei holen, dann aendern: so geht nichts verloren, was im Spiel gesetzt wurde. */
 async function change(env, file, message, edit) {
   for (let attempt = 1; ; attempt++) {
@@ -96,7 +121,7 @@ async function change(env, file, message, edit) {
     let bin = "";
     enc.encode(JSON.stringify(next, null, 2) + "\n").forEach(b => { bin += String.fromCharCode(b); });
     try {
-      await github(env, file, { method: "PUT", body: JSON.stringify({ message, content: btoa(bin), sha }) });
+      await github(env, "contents/" + file, { method: "PUT", body: JSON.stringify({ message, content: btoa(bin), sha }) });
       return next;
     } catch (e) {
       if (!(e.status === 409 && attempt < 3)) throw e;
@@ -118,53 +143,167 @@ async function withReason(env, list, save) {
   catch { return { players: merge(list, await readReasons(env).catch(() => ({}))), warning: "The player was saved, but the reason was not. Try again with the Reason button." }; }
 }
 
+/** Was das Panel zum Anzeigen braucht. Das Team sieht nur der Chef. */
+function view(me, config) {
+  const all = { role: me.role, name: me.name, locked: config.locked };
+  return me.role !== "owner" ? all
+    : { ...all, paused: config.paused, helpers: config.helpers.map(({ id, name, created }) => ({ id, name, created })) };
+}
+
+const CHANGE = /^(trusted|untrusted|remove|undo|edit reason) (\S+)(?: by (\S+))?$/;
+/** Letzte Aenderungen aus der Git-Geschichte: so sind auch die aus dem Spiel dabei. */
+async function activity(env) {
+  const get = (file) => github(env, "commits?per_page=40&path=" + file);
+  const all = (await Promise.all([get(LIST), get(REASONS)])).flat();
+  return all.map(c => ({ sha: c.sha, at: c.commit.committer.date, m: CHANGE.exec(c.commit.message.split("\n")[0]) }))
+    .filter(c => c.m).map(({ sha, at, m }) => ({ sha, at, action: m[1], name: m[2], by: m[3] || "" }))
+    .sort((a, b) => a.at < b.at ? 1 : -1).slice(0, 40);
+}
+/** Eine Aenderung zuruecknehmen: der Spieler bekommt den Stand von davor, alle anderen bleiben, wie sie sind. */
+async function undo(env, sha) {
+  if (!/^[0-9a-f]{40}$/.test(sha)) throw new Denied(400, "This change does not exist.");
+  const commit = await github(env, "commits/" + sha), parent = commit.parents?.[0]?.sha;
+  const m = CHANGE.exec(commit.commit.message.split("\n")[0]);
+  if (!m || m[1] === "edit reason" || !parent) throw new Denied(400, "This change cannot be undone.");
+  const [before, after, reasons] = await Promise.all([
+    read(env, LIST, parent), read(env, LIST, sha),
+    read(env, REASONS, parent).catch(e => { if (e.status === 404) return { data: {} }; throw e; }), // damals gab es noch keine Gruende
+  ]);
+  const byKey = (list) => new Map(list.map(p => [keyOf(p.name), p]));
+  const old = byKey(before.data), done = byKey(after.data), text = (p) => JSON.stringify(p) || "";
+  const keys = [...new Set([...old.keys(), ...done.keys()])].filter(k => text(old.get(k)) !== text(done.get(k)));
+  if (!keys.length || keys.length > 5) throw new Denied(400, "This change cannot be undone.");
+  const list = await changeList(env, `undo ${m[2]} by ${OWNER}`, l => {
+    const now = byKey(l);
+    if (keys.some(k => text(now.get(k)) !== text(done.get(k)))) throw new Denied(409, `${m[2]} was changed again after that. Undo the newer change first.`);
+    return [...l.filter(p => !keys.includes(keyOf(p.name))), ...keys.filter(k => old.has(k)).map(k => old.get(k))];
+  });
+  return withReason(env, list, async () => {
+    let all;
+    for (const k of keys) all = await changeReason(env, `reason ${m[2]}`, k, () => Object.hasOwn(reasons.data, k) ? reasons.data[k] : null);
+    return all;
+  });
+}
+
+/** Alles, was nur der Chef darf. */
+async function ownerAction(path, data, env, config, me) {
+  const answer = async (extra) => { await saveConfig(env, config); return { ...view(me, config), ...extra }; };
+  const helper = () => config.helpers.find(h => h.id === data.id) || (() => { throw new Denied(404, "This helper does not exist anymore."); })();
+  switch (path) {
+    case "/admin/activity": return { activity: await activity(env) };
+    case "/admin/undo": return undo(env, String(data.sha || ""));
+    case "/admin/team/add": {
+      const name = String(data.name || "").trim();
+      if (!JAVA_NAME.test(name)) throw new Denied(400, "Enter the Minecraft name of the helper: letters, numbers and _.");
+      if (keyOf(name) === keyOf(OWNER)) throw new Denied(400, "You are the owner and already have your own password.");
+      if (config.helpers.some(h => keyOf(h.name) === keyOf(name))) throw new Denied(409, `${name} is already a helper.`);
+      if (config.helpers.length >= MAX_HELPERS) throw new Denied(400, `You can have at most ${MAX_HELPERS} helpers.`);
+      const password = newPassword();
+      config.helpers.push({ id: hex(crypto.getRandomValues(new Uint8Array(6))), name, hash: await hash(password), created: Date.now() });
+      return answer({ password });
+    }
+    case "/admin/team/password": {
+      const h = helper(), password = newPassword();
+      h.hash = await hash(password);
+      return answer({ password });
+    }
+    case "/admin/team/remove": { const h = helper(); config.helpers = config.helpers.filter(x => x !== h); return answer(); }
+    case "/admin/team/pause": config.paused = data.paused === true; return answer();
+  }
+}
+
 export async function handleAdmin(path, data, request, env, json) {
   if (secret(env.ADMIN_PASSWORD).length < MIN_PASSWORD || !secret(env.GITHUB_TOKEN)) {
     return json({ error: "The admin panel is not set up yet." }, 503);
   }
   try {
+    const config = await readConfig(env);
     if (path === "/admin/login") {
       const ip = request.headers.get("CF-Connecting-IP") || "unknown";
       const { success } = await env.LOGIN_LIMIT.limit({ key: ip });
       if (!success) return json({ error: "Too many attempts. Wait a minute and try again." }, 429);
-      const given = await sign(env, "password:" + secret(data.password));
-      if (!equal(given, await sign(env, "password:" + secret(env.ADMIN_PASSWORD)))) {
-        return json({ error: "Wrong password." }, 401);
+      const typed = secret(data.password), keep = data.keep === true;
+      let me = null, who = "";
+      if (equal(await sign(env, "password:" + typed), await sign(env, "password:" + secret(env.ADMIN_PASSWORD)))) me = { role: "owner", name: OWNER };
+      else {
+        const given = await hash(typed), h = config.helpers.find(x => equal(x.hash, given));
+        if (!h) return json({ error: "Wrong password." }, 401);
+        if (config.paused) return json({ error: "Fabio4303 has paused the team. Try again later." }, 403);
+        me = { role: "helper", name: h.name }; who = badge(h);
       }
-      return json({ session: await makeSession(env, data.keep === true), players: await players(env) });
+      const [list, reasons] = await Promise.all([readList(env), readReasons(env)]);
+      return json({ session: await makeSession(env, keep, who), players: merge(list, reasons), ...view(me, config) });
     }
 
-    if (!await validSession(env, data.session)) return json({ error: "Please sign in again." }, 401);
-    if (path === "/admin/list") return json({ players: await players(env) });
+    const me = await whoIs(env, data.session, config);
+    if (!me) return json({ error: "Please sign in again." }, 401);
+    const owner = me.role === "owner";
+    if (path === "/admin/list") {
+      const [list, reasons] = await Promise.all([readList(env), readReasons(env)]);
+      return json({ players: merge(list, reasons), ...view(me, config) });
+    }
+    // Ab hier wird geaendert. Helfer duerfen nur diese zwei Sachen, alles andere ist fuer sie gesperrt.
+    if (!owner && path !== "/admin/set" && path !== "/admin/reason") return json({ error: "Only Fabio4303 can do this." }, 403);
+    if (owner) {
+      const out = await ownerAction(path, data, env, config, me);
+      if (out) return json(out);
+    }
 
     const name = String(data.name || "").trim();
-    const same = (p) => String(p.name).toLowerCase() === name.toLowerCase();
+    const same = (p) => keyOf(p.name) === keyOf(name);
     if (!JAVA_NAME.test(name) && !BEDROCK_NAME.test(name)) return json({ error: "This player name does not work." }, 400);
-
     const reason = clean(data.reason);
     if ([...reason].length > MAX_REASON) return json({ error: `The reason can have at most ${MAX_REASON} characters.` }, 400);
 
+    let count = 0;
+    const counter = `admin:count:${me.id}:${new Date().toISOString().slice(0, 10)}`;
+    if (!owner) {
+      if (keyOf(name) === keyOf(OWNER)) throw new Denied(403, "Nobody can change the Trust Boss.");
+      if (config.locked.includes(keyOf(name))) throw new Denied(403, `Fabio4303 has protected ${name}.`);
+      if (reason.length < 3) throw new Denied(400, "Write a reason.");
+      count = Number(await env.APPLY_KV.get(counter)) || 0;
+      if (count >= HELPER_LIMIT) throw new Denied(429, `You have reached the limit of ${HELPER_LIMIT} changes for today.`);
+    }
+    /** Helfer duerfen einen Eintrag nur anfassen, wenn er von ihnen ist. Wird mit der frischen Liste geprueft. */
+    const mayTouch = (p) => {
+      if (!owner && p && keyOf(p.by || OWNER) !== keyOf(me.name)) throw new Denied(403, `${p.name} was set by ${p.by || OWNER}. Only Fabio4303 can change this.`);
+    };
+    const counted = async (out) => {
+      if (!owner) await env.APPLY_KV.put(counter, String(count + 1), { expirationTtl: 2 * 24 * 3600 }).catch(() => {});
+      return json(out);
+    };
+
+    if (path === "/admin/lock") {
+      config.locked = config.locked.filter(k => k !== keyOf(name));
+      if (data.locked === true) config.locked.push(keyOf(name));
+      await saveConfig(env, config);
+      return json(view(me, config));
+    }
     if (path === "/admin/reason") {
       const list = await readList(env), p = list.find(same);
       if (!p) return json({ error: "This player is not on the list anymore." }, 404);
-      const reasons = await changeReason(env, `reason ${p.name}`, p.name, () => reason ? { status: p.status, reason } : null);
-      return json({ players: merge(list, reasons) });
+      mayTouch(p);
+      const reasons = await changeReason(env, `edit reason ${p.name} by ${me.name}`, p.name, () => reason ? { status: p.status, reason } : null);
+      return counted({ players: merge(list, reasons) });
     }
     if (path === "/admin/set") {
-      const { status } = data, by = String(data.by || "").trim();
+      const { status } = data, by = owner ? String(data.by || "").trim() : me.name; // Helfer: immer der eigene Name
       if (status !== "trusted" && status !== "untrusted") return json({ error: "Invalid status." }, 400);
       if (!BY_NAME.test(by)) return json({ error: "“By” can only have letters, numbers, dots, - and _." }, 400);
-      const list = await changeList(env, `${status} ${name} by ${by}`, l => [...l.filter(p => !same(p)), { name, status, by }]);
+      const list = await changeList(env, `${status} ${name} by ${by}`, l => { mayTouch(l.find(same)); return [...l.filter(p => !same(p)), { name, status, by }]; });
       // Ohne neuen Grund bleibt der alte, ausser der Status hat gewechselt
-      return json(await withReason(env, list, () => changeReason(env, `reason ${name}`, name,
+      return counted(await withReason(env, list, () => changeReason(env, `reason ${name}`, name,
         old => reason ? { status, reason } : old && old.status === status ? old : null)));
     }
     if (path === "/admin/remove") {
-      const list = await changeList(env, `remove ${name}`, l => l.filter(p => !same(p)));
-      return json(await withReason(env, list, () => changeReason(env, `remove reason ${name}`, name, () => null)));
+      const list = await changeList(env, `remove ${name} by ${me.name}`, l => l.filter(p => !same(p)));
+      if (config.locked.includes(keyOf(name))) { config.locked = config.locked.filter(k => k !== keyOf(name)); await saveConfig(env, config).catch(() => {}); }
+      return json({ ...view(me, config), ...await withReason(env, list, () => changeReason(env, `remove reason ${name}`, name, () => null)) });
     }
     return json({ error: "Not found." }, 404);
   } catch (e) {
+    if (e instanceof Denied) return json({ error: e.message }, e.status);
+    if (!(e instanceof GitHubError)) return json({ error: "That did not work. Wait a few seconds and try again." }, 502);
     const text = e.status === 401 ? "The GitHub token has expired. Run the setup again with a new token."
       : e.status === 403 || e.status === 404 ? "GitHub does not allow this change right now."
       : e.status === 409 || e.status === 422 ? "Someone else changed the list at the same moment. Try again."
