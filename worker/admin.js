@@ -3,11 +3,18 @@
  *
  * Geheime Variablen bei Cloudflare (nie im Code, setzt setup-admin.ps1):
  *   ADMIN_PASSWORD  das Passwort fuer das Panel (mindestens 10 Zeichen)
- *   GITHUB_TOKEN    darf trusted.json aendern
+ *   GITHUB_TOKEN    darf trusted.json und reasons.json aendern
+ *
+ * Gruende stehen in einer eigenen Datei (reasons.json): Die Mod schreibt trusted.json bei jedem /trust
+ * komplett neu und wuerde ein zusaetzliches Feld dort loeschen.
+ *   { "name kleingeschrieben": { "status": "untrusted", "reason": "..." } }
+ * Ein Grund gilt nur, solange der Status noch derselbe ist.
  *
  * Nach dem Login bekommt der Browser nur einen Ausweis mit Ablaufzeit, nie das Passwort oder den Token.
  */
-const API = "https://api.github.com/repos/fabio4303/trustmod-list/contents/trusted.json";
+const API = "https://api.github.com/repos/fabio4303/trustmod-list/contents/";
+const LIST = "trusted.json", REASONS = "reasons.json";
+const MAX_REASON = 200;
 const JAVA_NAME = /^[A-Za-z0-9_]{1,16}$/;
 const BEDROCK_NAME = /^[.*!+~-][\p{L}\p{N}_]{1,15}$/u;
 const BY_NAME = /^[A-Za-z0-9_.\-]{1,32}$/;
@@ -42,8 +49,8 @@ async function validSession(env, session) {
 
 class GitHubError extends Error { constructor(status) { super("GitHub " + status); this.status = status; } }
 
-async function github(env, init = {}) {
-  const res = await fetch(API, {
+async function github(env, file, init = {}) {
+  const res = await fetch(API + file, {
     ...init,
     headers: {
       "Authorization": "Bearer " + secret(env.GITHUB_TOKEN),
@@ -56,27 +63,59 @@ async function github(env, init = {}) {
   if (!res.ok) throw new GitHubError(res.status);
   return res.json();
 }
-async function readList(env) {
-  const o = await github(env);
+async function read(env, file) {
+  const o = await github(env, file);
   const bytes = Uint8Array.from(atob(o.content.replace(/\s/g, "")), c => c.charCodeAt(0));
-  const list = JSON.parse(new TextDecoder().decode(bytes));
-  if (!Array.isArray(list)) throw new Error("trusted.json is not a list"); // nie eine kaputte Liste ueberschreiben
-  return { list, sha: o.sha };
+  const data = JSON.parse(new TextDecoder().decode(bytes));
+  // nie eine kaputte Datei ueberschreiben
+  if (!data || typeof data !== "object" || Array.isArray(data) !== (file === LIST)) throw new Error(file + " is broken");
+  return { data, sha: o.sha };
 }
-/** Immer zuerst die neuste Liste holen, dann aendern: so geht nichts verloren, was im Spiel gesetzt wurde. */
-async function change(env, message, edit) {
+const readList = async (env) => (await read(env, LIST)).data;
+const readReasons = async (env) => (await read(env, REASONS)).data;
+const keyOf = (name) => String(name).toLowerCase();
+const clean = (text) => String(text || "").replace(/[\p{Cc}\p{Cf}\s]+/gu, " ").trim();
+/** Liste fuer das Panel: jeder Spieler mit seinem Grund. */
+function merge(list, reasons) {
+  return list.map(p => {
+    const r = Object.hasOwn(reasons, keyOf(p.name)) ? reasons[keyOf(p.name)] : null;
+    return r && r.status === p.status ? { ...p, reason: r.reason } : p;
+  });
+}
+async function players(env) {
+  const [list, reasons] = await Promise.all([readList(env), readReasons(env)]);
+  return merge(list, reasons);
+}
+/** Immer zuerst die neuste Datei holen, dann aendern: so geht nichts verloren, was im Spiel gesetzt wurde. */
+async function change(env, file, message, edit) {
   for (let attempt = 1; ; attempt++) {
-    const { list, sha } = await readList(env);
-    const next = edit(list).sort((a, b) => a.name.toLowerCase() < b.name.toLowerCase() ? -1 : 1);
+    const { data, sha } = await read(env, file);
+    const before = JSON.stringify(data);
+    const next = edit(data);
+    if (JSON.stringify(next) === before) return next; // nichts zu speichern
     let bin = "";
     enc.encode(JSON.stringify(next, null, 2) + "\n").forEach(b => { bin += String.fromCharCode(b); });
     try {
-      await github(env, { method: "PUT", body: JSON.stringify({ message, content: btoa(bin), sha }) });
+      await github(env, file, { method: "PUT", body: JSON.stringify({ message, content: btoa(bin), sha }) });
       return next;
     } catch (e) {
       if (!(e.status === 409 && attempt < 3)) throw e;
     }
   }
+}
+
+const changeList = (env, message, edit) => change(env, LIST, message,
+  l => edit(l).sort((a, b) => keyOf(a.name) < keyOf(b.name) ? -1 : 1));
+/** Grund setzen (value) oder loeschen (null). */
+const changeReason = (env, message, name, edit) => change(env, REASONS, message, all => {
+  const map = new Map(Object.entries(all)), value = edit(map.get(keyOf(name)));
+  if (value) map.set(keyOf(name), value); else map.delete(keyOf(name));
+  return Object.fromEntries([...map].sort(([a], [b]) => a < b ? -1 : 1));
+});
+/** Die Liste ist schon gespeichert: Klappt der Grund nicht, soll das Panel genau das sagen. */
+async function withReason(env, list, save) {
+  try { return { players: merge(list, await save()) }; }
+  catch { return { players: merge(list, await readReasons(env).catch(() => ({}))), warning: "The player was saved, but the reason was not. Try again with the Reason button." }; }
 }
 
 export async function handleAdmin(path, data, request, env, json) {
@@ -92,24 +131,37 @@ export async function handleAdmin(path, data, request, env, json) {
       if (!equal(given, await sign(env, "password:" + secret(env.ADMIN_PASSWORD)))) {
         return json({ error: "Wrong password." }, 401);
       }
-      return json({ session: await makeSession(env, data.keep === true), players: (await readList(env)).list });
+      return json({ session: await makeSession(env, data.keep === true), players: await players(env) });
     }
 
     if (!await validSession(env, data.session)) return json({ error: "Please sign in again." }, 401);
-    if (path === "/admin/list") return json({ players: (await readList(env)).list });
+    if (path === "/admin/list") return json({ players: await players(env) });
 
     const name = String(data.name || "").trim();
     const same = (p) => String(p.name).toLowerCase() === name.toLowerCase();
     if (!JAVA_NAME.test(name) && !BEDROCK_NAME.test(name)) return json({ error: "This player name does not work." }, 400);
 
+    const reason = clean(data.reason);
+    if ([...reason].length > MAX_REASON) return json({ error: `The reason can have at most ${MAX_REASON} characters.` }, 400);
+
+    if (path === "/admin/reason") {
+      const list = await readList(env), p = list.find(same);
+      if (!p) return json({ error: "This player is not on the list anymore." }, 404);
+      const reasons = await changeReason(env, `reason ${p.name}`, p.name, () => reason ? { status: p.status, reason } : null);
+      return json({ players: merge(list, reasons) });
+    }
     if (path === "/admin/set") {
       const { status } = data, by = String(data.by || "").trim();
       if (status !== "trusted" && status !== "untrusted") return json({ error: "Invalid status." }, 400);
       if (!BY_NAME.test(by)) return json({ error: "“By” can only have letters, numbers, dots, - and _." }, 400);
-      return json({ players: await change(env, `${status} ${name} by ${by}`, l => [...l.filter(p => !same(p)), { name, status, by }]) });
+      const list = await changeList(env, `${status} ${name} by ${by}`, l => [...l.filter(p => !same(p)), { name, status, by }]);
+      // Ohne neuen Grund bleibt der alte, ausser der Status hat gewechselt
+      return json(await withReason(env, list, () => changeReason(env, `reason ${name}`, name,
+        old => reason ? { status, reason } : old && old.status === status ? old : null)));
     }
     if (path === "/admin/remove") {
-      return json({ players: await change(env, `remove ${name}`, l => l.filter(p => !same(p))) });
+      const list = await changeList(env, `remove ${name}`, l => l.filter(p => !same(p)));
+      return json(await withReason(env, list, () => changeReason(env, `remove reason ${name}`, name, () => null)));
     }
     return json({ error: "Not found." }, 404);
   } catch (e) {

@@ -23,7 +23,7 @@
     --red: #ff6666;
     --gold: #ffaa00;
     --gray: #b8b8b8;
-    --row: 276px;           /* Höhe einer Spieler-Reihe = Höhe der Boden-Kachel */
+    --row: 324px;           /* Höhe einer Spieler-Reihe = Höhe der Boden-Kachel */
     --pixel: "Jersey 10", "Trebuchet MS", sans-serif;
     --text: Onest, "Segoe UI", system-ui, sans-serif;
   }
@@ -56,7 +56,7 @@
 
   .find { display: flex; flex-wrap: wrap; gap: 12px; max-width: min(760px, 100% - 280px); }
   .find input { flex: 1 1 280px; min-width: 0; }
-  .answer { min-height: 1.6em; margin: 14px 0 0; font-size: 18px; }
+  .answer { min-height: 1.6em; max-width: min(760px, 100% - 280px); margin: 14px 0 0; font-size: 18px; overflow-wrap: anywhere; }
   .places { display: flex; flex-wrap: wrap; gap: 8px 24px; margin: 18px 0 0; }
   .places a { color: #fff; text-underline-offset: 5px; text-decoration-thickness: 2px; }
   .places a:hover { color: var(--gold); }
@@ -92,6 +92,12 @@
   .tag b { display: block; font-weight: 400; font-size: 26px; }
   .t { color: var(--green); } .u { color: var(--red); } .g { color: var(--gray); } .by { color: var(--gold); }
   .player img, .you img { width: 100px; height: 150px; margin-top: 8px; object-fit: contain; object-position: 50% 100%; image-rendering: auto; }
+  /* Grund: zwei Zeilen, ein Klick zeigt alles */
+  .why { display: block; width: 100%; margin: 3px 0 0; padding: 0; border: 0; background: none; color: #fff; cursor: pointer; font: 400 14px/18px var(--text); text-shadow: none; overflow-wrap: anywhere; }
+  .why span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+  .why:hover { text-decoration: underline; }
+  .why[aria-expanded=true] span { display: block; }
+  .tag:has([aria-expanded=true]) { position: relative; z-index: 1; background: #101116; }
   .player:hover img { animation: hop .38s ease-out; }
   @keyframes hop { 45% { transform: translateY(-20px); } }
   .nobody { align-self: flex-end; margin-bottom: 74px; padding: 8px 14px; background: rgba(0,0,0,.52); }
@@ -125,7 +131,7 @@
   @media (max-width: 760px) {
     .sky { padding-top: 48px; }
     .moon { width: 64px; height: 64px; top: 20px; right: 20px; }
-    .find, .intro { max-width: none; }
+    .find, .intro, .answer { max-width: none; }
     .boss { position: static; margin: 32px auto 0; }
     .player { width: 50%; }
     .tag { font-size: 20px; padding-inline: 5px; } .tag b { font-size: 23px; }
@@ -205,6 +211,7 @@
 <script>
 // ===== Einstellungen =====
 const LIST_URL = "https://raw.githubusercontent.com/fabio4303/trustmod-list/main/trusted.json";
+const REASONS_URL = "https://raw.githubusercontent.com/fabio4303/trustmod-list/main/reasons.json"; // Gründe aus dem Admin-Panel
 const APPLY_URL = "https://trustmod-apply.trustmod-apply.workers.dev"; // Cloudflare Worker (kennt den Discord-Webhook geheim)
 const BOSS = "Fabio4303"; // steht als "Trust Boss" oben auf der Seite
 const REFRESH_MS = 2 * 60 * 1000;
@@ -231,9 +238,9 @@ function tile(w, h, colorAt) {
   }
   return `url(${c.toDataURL()})`;
 }
-// Eine Kachel ist so hoch wie eine Spieler-Reihe (92 Pixel x 3), der Boden sitzt unten.
-const grassRow = tile(64, 92, (x, y, e) => y < 76 ? null : y < 79 + e ? pick(C.grass) : pick(C.dirt));
-const rackRow = tile(64, 92, (x, y) => y < 76 ? null : y === 76 ? "#96403c" : pick(C.rack));
+// Eine Kachel ist so hoch wie eine Spieler-Reihe (108 Pixel x 3), der Boden sitzt unten.
+const grassRow = tile(64, 108, (x, y, e) => y < 92 ? null : y < 95 + e ? pick(C.grass) : pick(C.dirt));
+const rackRow = tile(64, 108, (x, y) => y < 92 ? null : y === 92 ? "#96403c" : pick(C.rack));
 $("lt").style.backgroundImage = grassRow;
 $("lu").style.backgroundImage = rackRow;
 $("you").style.backgroundImage = grassRow + ", linear-gradient(#263477, #4c5ea8)";
@@ -255,14 +262,26 @@ $("roof").style.backgroundSize = "192px 96px";
 })();
 
 // ===== Liste laden (gleiche Datei wie die Mod) =====
-let players = [], lastOk = null, failed = false;
+let players = [], reasons = {}, lastOk = null, failed = false;
+
+async function fetchJson(url) {
+  const res = await fetch(url + "?t=" + Math.floor(Date.now() / 60000), { cache: "no-store" });
+  if (!res.ok) throw new Error("HTTP " + res.status);
+  return res.json();
+}
+// Ein Grund gilt nur, solange der Status noch derselbe ist.
+function reasonOf(p) {
+  const key = p.name.toLowerCase(), r = Object.hasOwn(reasons, key) ? reasons[key] : null;
+  return r && r.status === p.status && typeof r.reason === "string" ? r.reason : "";
+}
 
 async function load() {
   try {
-    const res = await fetch(LIST_URL + "?t=" + Math.floor(Date.now() / 60000), { cache: "no-store" });
-    if (!res.ok) throw new Error("HTTP " + res.status);
-    const data = await res.json();
-    const next = Array.isArray(data) ? data.filter(p => p && p.name && (p.status === "trusted" || p.status === "untrusted")) : [];
+    // Ohne Gründe funktioniert die Liste trotzdem
+    const [data, why] = await Promise.all([fetchJson(LIST_URL), fetchJson(REASONS_URL).catch(() => reasons)]);
+    reasons = why && typeof why === "object" ? why : {};
+    const next = Array.isArray(data) ? data.filter(p => p && p.name && (p.status === "trusted" || p.status === "untrusted"))
+      .map(p => ({ ...p, name: String(p.name) })).map(p => ({ ...p, reason: reasonOf(p) })) : [];
     const changed = !lastOk || JSON.stringify(next) !== JSON.stringify(players);
     players = next; lastOk = new Date(); failed = false;
     if (changed) render();
@@ -287,7 +306,7 @@ const bossLine = '<span class="by">Trust Boss</span>';
 const isBoss = (name) => name.toLowerCase() === BOSS.toLowerCase();
 $("boss").innerHTML = `<div class="tag">${bossLine}<b>${BOSS}</b></div>${skin(BOSS).replace("/100\"", "/240\"")}<div class="gold"></div>`;
 $("boss").querySelector(".gold").style.backgroundImage = goldBlock;
-const figure = (p, i) => `<li class="player"><div class="tag">${statusLine(p)}<b>${esc(p.name)}</b></div>${skin(p.name, i > 11)}</li>`;
+const figure = (p, i) => `<li class="player"><div class="tag">${statusLine(p)}<b>${esc(p.name)}</b>${p.reason ? `<button type="button" class="why" aria-expanded="false"><span>${esc(p.reason)}</span></button>` : ""}</div>${skin(p.name, i > 11)}</li>`;
 
 function render() {
   const typed = $("q").value.trim(), q = typed.toLowerCase();
@@ -303,11 +322,15 @@ function render() {
   const exact = players.find(p => p.name.toLowerCase() === q);
   $("answer").innerHTML = !q ? ""
     : isBoss(q) ? `<strong>${BOSS}</strong> is the ${bossLine} and runs this list.`
-    : exact ? `<strong>${esc(exact.name)}</strong> is on the list: ${statusLine(exact)}`
+    : exact ? `<strong>${esc(exact.name)}</strong> is on the list: ${statusLine(exact)}${exact.reason ? `<br>Reason: ${esc(exact.reason)}` : ""}`
     : hits.length ? `${hits.length} player${hits.length === 1 ? "" : "s"} with “${esc(typed)}” in the name.`
     : `<strong>${esc(typed)}</strong> is not on the list, neither trusted nor untrusted.`;
 }
 
+document.addEventListener("click", (e) => {
+  const b = e.target.closest(".why");
+  if (b) b.setAttribute("aria-expanded", b.getAttribute("aria-expanded") !== "true");
+});
 $("q").addEventListener("input", () => { if (lastOk) render(); });
 load();
 setInterval(load, REFRESH_MS);

@@ -52,10 +52,12 @@
   .name { font: 400 28px/1 var(--pixel); overflow-wrap: anywhere; }
   .line { font: 400 22px/1.1 var(--pixel); }
   .t { color: var(--green); } .u { color: var(--red); } .g { color: var(--gray); } .by { color: var(--gold); }
+  .why { margin-top: 5px; color: #d3d6e0; overflow-wrap: anywhere; }
+  .edit { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr auto; gap: 12px; align-items: end; }
   .result { color: #fff !important; } .result b { font: 400 25px/1 var(--pixel); color: var(--gold); }
   @media (max-width: 640px) {
     .panel { padding: 24px 18px; } .pair { grid-template-columns: 1fr; }
-    li { grid-template-columns: 48px 1fr; } li .actions { grid-column: 1 / -1; }
+    li { grid-template-columns: 48px 1fr; } li .actions { grid-column: 1 / -1; } .edit { grid-template-columns: 1fr; }
   }
 </style>
 </head>
@@ -80,6 +82,7 @@
       </div>
       <label class="check"><input type="checkbox" id="bedrock"> Bedrock player</label>
       <p id="hint" class="result" hidden></p>
+      <label>Reason (optional, everyone can read it) <input type="text" id="reason" maxlength="200" autocomplete="off" placeholder="Scammed a player in a trade"></label>
       <div class="actions">
         <button class="good" type="submit" data-status="trusted">Add as trusted</button>
         <button class="bad" type="submit" data-status="untrusted">Add as untrusted</button>
@@ -104,7 +107,7 @@ const esc = (s) => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt
 sessionStorage.removeItem("trustmod-token"); localStorage.removeItem("trustmod-token");
 
 let session = sessionStorage.getItem(KEY) || localStorage.getItem(KEY) || "";
-let players = [], busy = false;
+let players = [], busy = false, editing = ""; // editing: bei wem das Grund-Feld offen ist
 
 function say(text, kind) { $("msg").hidden = !text; $("msg").textContent = text || ""; $("msg").className = "msg " + (kind || ""); }
 
@@ -126,19 +129,21 @@ async function change(action, data, done) {
   if (busy) return false;
   busy = true; lock(); say("Saving…", "wait");
   try {
-    players = (await call(action, data)).players;
-    say(done + " Players see it in a few minutes.", "ok");
+    const out = await call(action, data);
+    players = out.players;
+    if (out.warning) say(out.warning, "err"); else say(done, "ok");
     return true;
   } catch (e) { say(e.message, "err"); return false; }
   finally { busy = false; render(); lock(); }
 }
 function lock() { document.querySelectorAll("#editor button").forEach(b => b.disabled = busy); }
 
-const setPlayer = (name, status, by) => change("set", { name, status, by }, `${name} is now ${status}.`);
+const SOON = " Players see it in a few minutes.";
+const setPlayer = (name, status, by, reason = "") => change("set", { name, status, by, reason }, `${name} is now ${status}.${SOON}`);
 
 // ===== Anmelden =====
 function show(signedIn) { $("login").hidden = signedIn; $("editor").hidden = !signedIn; }
-function signOut() { session = ""; players = []; sessionStorage.removeItem(KEY); localStorage.removeItem(KEY); show(false); }
+function signOut() { session = ""; players = []; editing = ""; sessionStorage.removeItem(KEY); localStorage.removeItem(KEY); show(false); }
 
 $("login").addEventListener("submit", async (e) => {
   e.preventDefault();
@@ -185,7 +190,7 @@ $("add").addEventListener("submit", async (e) => {
     return say($("bedrock").checked ? "This Bedrock name has characters that do not work." : "Java names only have letters, numbers and _. For Bedrock players, tick “Bedrock player”.", "err");
   if (!/^[A-Za-z0-9_.\-]{1,32}$/.test(by)) return say("“By” can only have letters, numbers, dots, - and _.", "err");
   localStorage.setItem(BY_KEY, by);
-  if (await setPlayer(name, status, by)) { $("name").value = ""; hint(); $("name").focus(); }
+  if (await setPlayer(name, status, by, $("reason").value.trim())) { $("name").value = $("reason").value = ""; hint(); $("name").focus(); }
 });
 
 // ===== Liste =====
@@ -196,18 +201,31 @@ function render() {
   $("list").innerHTML = shown.map(p => {
     const t = p.status === "trusted", n = esc(p.name);
     return `<li data-name="${n}"><img src="https://mc-heads.net/avatar/${encodeURIComponent(p.name)}/48" alt="" loading="lazy">
-      <div><div class="name">${n}</div><div class="line"><span class="${t ? "t" : "u"}">${t ? "Trusted" : "Untrusted"}</span> <span class="g">by</span> <span class="by">${esc(p.by || DEFAULT_BY)}</span></div></div>
-      <div class="actions"><button type="button" data-do="flip" class="${t ? "bad" : "good"}" aria-label="Make ${n} ${t ? "untrusted" : "trusted"}">Make ${t ? "untrusted" : "trusted"}</button><button type="button" data-do="remove" aria-label="Remove ${n}">Remove</button></div></li>`;
+      <div><div class="name">${n}</div><div class="line"><span class="${t ? "t" : "u"}">${t ? "Trusted" : "Untrusted"}</span> <span class="g">by</span> <span class="by">${esc(p.by || DEFAULT_BY)}</span></div>${p.reason ? `<div class="why">${esc(p.reason)}</div>` : ""}</div>
+      <div class="actions"><button type="button" data-do="reason" aria-expanded="${editing === p.name}" aria-label="Reason for ${n}">Reason</button><button type="button" data-do="flip" class="${t ? "bad" : "good"}" aria-label="Make ${n} ${t ? "untrusted" : "trusted"}">Make ${t ? "untrusted" : "trusted"}</button><button type="button" data-do="remove" aria-label="Remove ${n}">Remove</button></div>${editing !== p.name ? "" : `
+      <form class="edit"><label>Why is ${n} ${p.status}? <input type="text" maxlength="200" autocomplete="off" value="${esc(p.reason || "")}"></label><button class="good" type="submit">Save reason</button></form>`}</li>`;
   }).join("") || `<li><span></span><span>${q ? "No player matches." : "The list is empty. Add the first player above."}</span></li>`;
 }
 $("q").addEventListener("input", render);
+function openReason(name) { editing = name; render(); $("list").querySelector(".edit input")?.focus(); }
 
-$("list").addEventListener("click", (e) => {
+$("list").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const name = e.target.closest("li").dataset.name, reason = e.target.querySelector("input").value.trim();
+  if (busy) return;
+  if (await change("reason", { name, reason }, (reason ? `The reason for ${name} is saved.` : `The reason for ${name} is gone.`) + SOON)) { editing = ""; render(); }
+  else { const f = $("list").querySelector(".edit input"); if (f) f.value = reason; } // Text nicht verlieren
+});
+
+$("list").addEventListener("click", async (e) => {
   const b = e.target.closest("button"); if (!b || busy) return;
-  const name = b.closest("li").dataset.name, p = players.find(x => x.name === name); if (!p) return;
+  const name = b.closest("li").dataset.name, p = players.find(x => x.name === name); if (!p || !b.dataset.do) return;
+  if (b.dataset.do === "reason") return openReason(editing === name ? "" : name);
   if (b.dataset.do === "flip") {
     const by = $("by").value.trim();
-    return setPlayer(name, p.status === "trusted" ? "untrusted" : "trusted", /^[A-Za-z0-9_.\-]{1,32}$/.test(by) ? by : DEFAULT_BY);
+    // Der alte Grund passt nicht mehr zum neuen Status: gleich nach einem neuen fragen
+    if (await setPlayer(name, p.status === "trusted" ? "untrusted" : "trusted", /^[A-Za-z0-9_.\-]{1,32}$/.test(by) ? by : DEFAULT_BY)) openReason(name);
+    return;
   }
   // Entfernen braucht zwei Klicks
   if (!b.dataset.sure) {
@@ -215,7 +233,7 @@ $("list").addEventListener("click", (e) => {
     setTimeout(() => { if (b.isConnected && !busy) { delete b.dataset.sure; b.textContent = "Remove"; b.className = ""; } }, 4000);
     return;
   }
-  change("remove", { name }, `${name} was removed.`);
+  change("remove", { name }, `${name} was removed.${SOON}`);
 });
 
 if (session) {
