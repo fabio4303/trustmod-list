@@ -41,23 +41,24 @@
   #stars { position: absolute; inset: 0 0 auto; width: 100%; height: 520px; image-rendering: pixelated; pointer-events: none; }
   .moon { position: absolute; top: 56px; right: max(20px, calc(50% - 560px)); width: 240px; height: 240px; image-rendering: pixelated; }
   .sky { position: relative; padding: 64px 0 40px; }
-  h1 { font-size: clamp(64px, 8.6vw, 112px); text-shadow: 5px 5px 0 #0a0f2b; }
-  .intro { max-width: min(34em, 100% - 280px); margin: 18px 0 28px; font-size: 18px; color: #dfe5ff; }
+  h1 { font-size: clamp(64px, 8vw, 106px); text-shadow: 5px 5px 0 #0a0f2b; }
+  .intro { max-width: min(34em, 100% - 376px); margin: 18px 0 28px; font-size: 18px; color: #dfe5ff; }
 
-  /* Der Chef: steht vor dem Mond auf Goldblöcken */
-  .boss { position: absolute; right: 0; bottom: 0; width: 240px; display: flex; flex-direction: column; align-items: center; }
-  .boss .tag { font-size: 30px; padding: 5px 14px 7px; background: rgba(0,0,0,.72); }
-  .boss .tag b { font-size: 34px; }
+  /* Die Chefs: stehen vor dem Mond auf Goldblöcken */
+  .boss { position: absolute; right: 0; bottom: 0; width: 336px; display: grid; grid-template-columns: 1fr 1fr; justify-items: center; align-items: end; }
+  .boss .tag { font-size: 26px; padding: 5px 12px 7px; background: rgba(0,0,0,.72); }
+  .boss .tag b { font-size: 31px; }
+  .boss figure { margin: 0; display: flex; flex-direction: column; align-items: center; }
   .boss img { width: 160px; height: 240px; margin-top: 10px; object-fit: contain; object-position: 50% 100%; }
-  .gold { width: 192px; height: 48px; margin-top: -4px; background-size: 48px 48px; image-rendering: pixelated; }
+  .gold { grid-column: 1 / -1; width: 336px; height: 48px; margin-top: -4px; background-size: 48px 48px; image-rendering: pixelated; }
 
   .logins { position: absolute; top: 14px; left: 0; display: flex; gap: 24px; }
   .logins a { color: #fff; text-underline-offset: 5px; }
   .logins a:hover { color: var(--gold); }
 
-  .find { display: flex; flex-wrap: wrap; gap: 12px; max-width: min(760px, 100% - 280px); }
+  .find { display: flex; flex-wrap: wrap; gap: 12px; max-width: min(760px, 100% - 376px); }
   .find input { flex: 1 1 280px; min-width: 0; }
-  .answer { min-height: 1.6em; max-width: min(760px, 100% - 280px); margin: 14px 0 0; font-size: 18px; overflow-wrap: anywhere; }
+  .answer { min-height: 1.6em; max-width: min(760px, 100% - 376px); margin: 14px 0 0; font-size: 18px; overflow-wrap: anywhere; }
   .places { display: flex; flex-wrap: wrap; gap: 8px 24px; margin: 18px 0 0; }
   .places a { color: #fff; text-underline-offset: 5px; text-decoration-thickness: 2px; }
   .places a:hover { color: var(--gold); }
@@ -128,11 +129,13 @@
   footer .inner { display: flex; flex-wrap: wrap; gap: 6px 28px; justify-content: space-between; }
   footer a { color: inherit; }
 
-  @media (max-width: 760px) {
-    .sky { padding-top: 48px; }
-    .moon { width: 64px; height: 64px; top: 20px; right: 20px; }
+  @media (max-width: 1140px) {
     .find, .intro, .answer { max-width: none; }
     .boss { position: static; margin: 32px auto 0; }
+    .moon { width: 64px; height: 64px; top: 20px; right: 20px; }
+  }
+  @media (max-width: 760px) {
+    .sky { padding-top: 48px; }
     .player { width: 50%; }
     .tag { font-size: 20px; padding-inline: 5px; } .tag b { font-size: 23px; }
     .panel { grid-template-columns: 1fr; }
@@ -215,7 +218,8 @@
 const LIST_URL = "https://raw.githubusercontent.com/fabio4303/trustmod-list/main/trusted.json";
 const REASONS_URL = "https://raw.githubusercontent.com/fabio4303/trustmod-list/main/reasons.json"; // Gründe aus dem Admin-Panel
 const APPLY_URL = "https://trustmod-apply.trustmod-apply.workers.dev"; // Cloudflare Worker (kennt den Discord-Webhook geheim)
-const BOSS = "Fabio4303"; // steht als "Trust Boss" oben auf der Seite
+const BOSS = "Fabio4303";               // führt die Liste
+const BOSSES = [BOSS, "Lentinas"];       // stehen als "Trust Boss" oben auf der Seite
 const REFRESH_MS = 2 * 60 * 1000;
 
 const $ = (id) => document.getElementById(id);
@@ -305,9 +309,76 @@ const skin = (name, lazy) => {
   return `<img src="https://mc-heads.net/body/${n}/100" alt="" width="100" height="150"${lazy ? ' loading="lazy"' : ""} onerror="this.onerror=null;this.src='https://minotar.net/armor/body/${n}/100.png'">`;
 };
 const bossLine = '<span class="by">Trust Boss</span>';
-const isBoss = (name) => name.toLowerCase() === BOSS.toLowerCase();
-$("boss").innerHTML = `<div class="tag">${bossLine}<b>${BOSS}</b></div>${skin(BOSS).replace("/100\"", "/240\"")}<div class="gold"></div>`;
+const isBoss = (name) => BOSSES.some(b => b.toLowerCase() === name.toLowerCase());
+$("boss").innerHTML = BOSSES.map(b => `<figure><div class="tag">${bossLine}<b>${b}</b></div>${skin(b).replace("/100\"", "/240\"")}</figure>`).join("") + '<div class="gold"></div>';
 $("boss").querySelector(".gold").style.backgroundImage = goldBlock;
+// ===== Figur mit verschränkten Armen selber zeichnen (aus dem echten Skin) =====
+/** Zeichnet einen Skin (ImageData 64x64) in ein ImageData. scale = Bildpunkte pro Skin-Pixel. */
+function drawCrossed(skin, out, scale, yaw, pitch) {
+  const W = out.width, H = out.height, depth = new Float32Array(W * H).fill(-1e9), S = skin.data, rad = Math.PI / 180;
+  const cy = Math.cos(yaw * rad), sy = Math.sin(yaw * rad), cp = Math.cos(pitch * rad), sp = Math.sin(pitch * rad);
+  // Welt (x rechts, y oben, z zum Betrachter) -> Bild
+  const view = ([x, y, z]) => { const a = x * cy + z * sy, b = z * cy - x * sy; return [W / 2 + a * scale, H / 2 - ((y - 16.5) * cp - b * sp) * scale, (y - 16.5) * sp + b * cp]; };
+  /** Eine Fläche: o = Ecke oben links, u/v = Kanten, tx.. = Ausschnitt im Skin */
+  function face(o, eu, ev, tx, ty, tw, th, light) {
+    const O = view(o), A = view(eu), B = view(ev), ux = A[0] - O[0], uy = A[1] - O[1], vx = B[0] - O[0], vy = B[1] - O[1], det = ux * vy - uy * vx;
+    if (Math.abs(det) < 1e-6) return;
+    const xs = [O[0], A[0], B[0], A[0] + vx], ys = [O[1], A[1], B[1], A[1] + vy];
+    for (let y = Math.max(0, Math.floor(Math.min(...ys))); y <= Math.min(H - 1, Math.max(...ys)); y++)
+      for (let x = Math.max(0, Math.floor(Math.min(...xs))); x <= Math.min(W - 1, Math.max(...xs)); x++) {
+        const px = x + .5 - O[0], py = y + .5 - O[1], u = (px * vy - py * vx) / det, v = (py * ux - px * uy) / det;
+        if (u < -1e-3 || v < -1e-3 || u > 1.001 || v > 1.001) continue;
+        const z = O[2] + u * (A[2] - O[2]) + v * (B[2] - O[2]), i = y * W + x;
+        if (z <= depth[i]) continue;
+        const t = ((ty + Math.max(0, Math.min(th - 1, Math.floor(v * th)))) * 64 + tx + Math.max(0, Math.min(tw - 1, Math.floor(u * tw)))) * 4;
+        if (S[t + 3] < 128) continue;
+        depth[i] = z; const d = i * 4;
+        out.data[d] = S[t] * light; out.data[d + 1] = S[t + 1] * light; out.data[d + 2] = S[t + 2] * light; out.data[d + 3] = 255;
+      }
+  }
+  /** Quader mit Skin-Textur bei (tx,ty). at: Drehpunkt, rx/rz: Drehung, y0..y1: Höhe ab Drehpunkt, from/rows: benutzte Zeilen */
+  function box(tx, ty, w, h, d, grow, at, y1 = h, rx = 0, rz = 0, from = 0, rows = h, len = h) {
+    const X = w / 2 + grow, Z = d / 2 + grow, top = y1 + grow, low = y1 - len - grow;
+    const a = Math.cos(rx * rad), b = Math.sin(rx * rad), c = Math.cos(rz * rad), e = Math.sin(rz * rad);
+    const P = (x, y, z) => { const y2 = y * a - z * b, z2 = y * b + z * a; return [at[0] + x * c - y2 * e, at[1] + x * e + y2 * c, at[2] + z2]; };
+    const lit = (n) => { const o = P(0, 0, 0), q = P(...n); return Math.min(1, .72 + .22 * Math.max(0, q[2] - o[2]) + .3 * Math.max(0, q[1] - o[1]) - .06 * Math.max(0, q[0] - o[0])); };
+    const f = (o, u, v, n, ...t) => face(P(...o), P(...u), P(...v), ...t, lit(n));
+    f([-X, top, Z], [X, top, Z], [-X, low, Z], [0, 0, 1], tx + d, ty + d + from, w, rows);
+    f([X, top, -Z], [-X, top, -Z], [X, low, -Z], [0, 0, -1], tx + 2 * d + w, ty + d + from, w, rows);
+    const leg = at[1] === 0 ? Math.sign(at[0]) : 0; // Innenseiten der Beine sieht man nie
+    if (leg <= 0) f([-X, top, -Z], [-X, top, Z], [-X, low, -Z], [-1, 0, 0], tx, ty + d + from, d, rows);
+    if (leg >= 0) f([X, top, Z], [X, top, -Z], [X, low, Z], [1, 0, 0], tx + d + w, ty + d + from, d, rows);
+    f([-X, top, -Z], [X, top, -Z], [-X, top, Z], [0, 1, 0], tx + d, ty, w, d);
+    if (from + rows === h) f([-X, low, Z], [X, low, Z], [-X, low, -Z], [0, -1, 0], tx + d + w, ty, w, d);
+  }
+  const slim = S[(20 * 64 + 54) * 4 + 3] < 128, aw = slim ? 3 : 4;
+  for (const over of [false, true]) {
+    const g = over ? .25 : 0;
+    box(over ? 32 : 0, 0, 8, 8, 8, over ? .5 : 0, [0, 24, 0]);
+    box(16, over ? 32 : 16, 8, 12, 4, g, [0, 12, 0]);
+    box(0, over ? 32 : 16, 4, 12, 4, g, [-2, 0, 0]);
+    box(over ? 0 : 16, 48, 4, 12, 4, g, [2, 0, 0]);
+    // Arme: Oberarm leicht nach vorne, Unterarm quer vor der Brust
+    const R = [40, over ? 32 : 16], L = [over ? 48 : 32, 48], ax = 4 + aw / 2;
+    box(...R, aw, 12, 4, g, [-ax, 24, 0], 0, -24, -4, 0, 8, 8);
+    box(...L, aw, 12, 4, g, [ax, 24, 0], 0, -24, 4, 0, 8, 8);
+    box(...L, aw, 12, 4, g, [ax + 2, 16.6, 3.2], 0, 0, -107, 2, 10, 13);
+    box(...R, aw, 12, 4, g, [-ax - 2, 16.6, 5], 0, 0, 107, 2, 10, 13);
+  }
+}
+// Lentinas steht mit verschränkten Armen da. Klappt das Zeichnen nicht, bleibt die normale Figur.
+(async () => {
+  const img = $("boss").querySelectorAll("img")[1], skinImg = new Image(), c = document.createElement("canvas"), o = document.createElement("canvas");
+  skinImg.crossOrigin = "anonymous"; skinImg.src = "https://mc-heads.net/skin/" + BOSSES[1];
+  await skinImg.decode();
+  c.width = c.height = 64; o.width = 368; o.height = 552;
+  const g = c.getContext("2d"), h = o.getContext("2d"), out = h.createImageData(o.width, o.height);
+  g.drawImage(skinImg, 0, 0);
+  drawCrossed(g.getImageData(0, 0, 64, 64), out, 16, -30, 18);
+  h.putImageData(out, 0, 0);
+  img.onerror = null; img.src = o.toDataURL();
+})().catch(() => {});
+
 const figure = (p, i) => `<li class="player"${p.reason ? ` tabindex="0" data-name="${esc(p.name)}" data-reason="${esc(p.reason)}"` : ""}><div class="tag">${statusLine(p)}<b>${esc(p.name)}</b></div>${p.reason ? `<span class="sr">Reason: ${esc(p.reason)}</span>` : ""}${skin(p.name, i > 11)}</li>`;
 
 function render() {
@@ -324,7 +395,7 @@ function render() {
   }
   const exact = players.find(p => p.name.toLowerCase() === q);
   $("answer").innerHTML = !q ? ""
-    : isBoss(q) ? `<strong>${BOSS}</strong> is the ${bossLine} and runs this list.`
+    : isBoss(q) ? `<strong>${BOSSES.find(b => b.toLowerCase() === q)}</strong> is a ${bossLine}${q === BOSS.toLowerCase() ? " and runs this list" : ""}.`
     : exact ? `<strong>${esc(exact.name)}</strong> is on the list: ${statusLine(exact)}${exact.reason ? `<br>Reason: ${esc(exact.reason)}` : ""}`
     : hits.length ? `${hits.length} player${hits.length === 1 ? "" : "s"} with “${esc(typed)}” in the name.`
     : `<strong>${esc(typed)}</strong> is not on the list, neither trusted nor untrusted.`;
