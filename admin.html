@@ -88,6 +88,7 @@
   <div id="editor" hidden>
     <nav class="tabs" id="tabs" aria-label="Sections">
       <button type="button" data-tab="players">Players</button>
+      <button type="button" data-tab="requests" id="requests-tab">Requests</button>
       <button type="button" data-tab="team">Team</button>
       <button type="button" data-tab="changes">Recent changes</button>
     </nav>
@@ -96,14 +97,20 @@
       <section class="panel" id="helper-info" hidden>
         <h2 id="hello"></h2>
         <ul class="rules">
-          <li>You can add players as trusted or untrusted. A reason is needed.</li>
-          <li>You can change the players you added yourself.</li>
+          <li>You can suggest players as trusted or untrusted. A reason is needed.</li>
+          <li>Fabio4303 checks every request. Only then it goes on the list.</li>
+          <li>You can also ask to change the players you added yourself.</li>
           <li>Only Fabio4303 can remove players or change the others.</li>
-          <li>You can make 30 changes per day.</li>
+          <li>You can send 30 requests per day.</li>
         </ul>
       </section>
+      <section class="panel" id="waiting" hidden>
+        <h2 id="waiting-count"></h2>
+        <p>Approved players appear on the list. Declined requests disappear here.</p>
+        <ul id="waiting-list"></ul>
+      </section>
       <form class="panel" id="add">
-        <h2>Add a player</h2>
+        <h2 id="add-title">Add a player</h2>
         <div class="pair">
           <label>Player name <input type="text" id="name" maxlength="20" autocomplete="off" spellcheck="false" placeholder="Steve"></label>
           <label id="by-field">By <input type="text" id="by" maxlength="32" autocomplete="off" spellcheck="false"></label>
@@ -132,14 +139,22 @@
       </section>
     </div>
 
+    <section class="panel" data-page="requests" hidden>
+      <h2 id="requests-count"></h2>
+      <p>What your team wants to change. Nothing goes on the list before you approve it.</p>
+      <ul id="requests"></ul>
+      <div class="actions"><button type="button" id="requests-reload">Load again</button></div>
+    </section>
+
     <div data-page="team" hidden>
       <form class="panel" id="team-add">
         <h2>Create a team login</h2>
         <p>Give the password to your people. They use “Team login” on the website and can do less than you:</p>
         <ul class="rules">
-          <li>They can add players, always with a reason, and change only the players they added.</li>
+          <li>Everything they do is sent to you first. You approve or decline it under “Requests”.</li>
+          <li>They can suggest players, always with a reason, and changes only for the players they added.</li>
           <li>They cannot remove players, change yours, touch protected players or see this page.</li>
-          <li>They can make 30 changes per day.</li>
+          <li>They can send 30 requests per day.</li>
         </ul>
         <div class="pair">
           <label>Name <input type="text" id="helper-name" maxlength="16" autocomplete="off" spellcheck="false" placeholder="Team"></label>
@@ -184,6 +199,7 @@ sessionStorage.removeItem("trustmod-token"); localStorage.removeItem("trustmod-t
 let session = sessionStorage.getItem(KEY) || localStorage.getItem(KEY) || "";
 let players = [], busy = false;
 let me = { role: "helper", name: "", locked: [], helpers: [], paused: false }; // was der Server über den Login sagt
+let requests = [], loadedAt = 0; // Anfragen vom Team
 let editing = null; // offenes Grund-Feld: { name, status }
 const isOwner = () => me.role === "owner";
 const locked = (name) => me.locked.includes(name.toLowerCase());
@@ -207,6 +223,7 @@ async function call(action, data) {
 
 function take(out) {
   if (out.players) players = out.players;
+  if (out.requests) { requests = out.requests; loadedAt = Date.now(); }
   if (out.role) me = { helpers: [], paused: false, ...out, players: undefined, session: undefined, password: undefined };
 }
 async function change(action, data, done) {
@@ -218,12 +235,12 @@ async function change(action, data, done) {
     if (out.warning) say(out.warning, "err"); else say(done, "ok");
     return out;
   } catch (e) { say(e.message, "err"); return null; }
-  finally { busy = false; render(); renderTeam(); lockButtons(); }
+  finally { busy = false; render(); renderTeam(); renderRequests(); lockButtons(); }
 }
 function lockButtons() { document.querySelectorAll("#editor button:not(.tabs button)").forEach(b => b.disabled = busy); }
 
 const SOON = " Players see it in a few minutes.";
-const setPlayer = (name, status, by, reason = "") => change("set", { name, status, by, reason }, `${name} is now ${status}.${SOON}`);
+const setPlayer = (name, status, by, reason = "") => change("set", { name, status, by, reason }, !isOwner() ? `Sent to Fabio4303. If approved, ${name} becomes ${status}.` : `${name} is now ${status}.${SOON}`);
 
 // ===== Anmelden =====
 const teamPage = () => location.hash === "#team";
@@ -238,9 +255,11 @@ function show(signedIn) {
   $("tabs").hidden = $("by-field").hidden = !owner;
   $("helper-info").hidden = owner;
   $("hello").textContent = "Hi " + me.name;
+  $("add-title").textContent = owner ? "Add a player" : "Suggest a player";
+  document.querySelectorAll("#add [data-status]").forEach(b => b.textContent = (owner ? "Add as " : "Suggest as ") + b.dataset.status);
   $("reason-label").textContent = owner ? "Reason (optional, everyone can read it)" : "Reason (everyone can read it)";
   $("secret").hidden = true; $("secret-code").textContent = "";
-  openTab("players");
+  openTab(signedIn && isOwner() && requests.length ? "requests" : "players");
 }
 function openTab(tab) {
   document.querySelectorAll("[data-page]").forEach(p => p.hidden = p.dataset.page !== tab);
@@ -248,7 +267,7 @@ function openTab(tab) {
   if (tab === "changes") loadChanges();
 }
 $("tabs").addEventListener("click", (e) => { const t = e.target.dataset.tab; if (t) { say(""); openTab(t); } });
-function signOut() { session = ""; players = []; editing = null; $("changes").innerHTML = ""; sessionStorage.removeItem(KEY); localStorage.removeItem(KEY); show(false); }
+function signOut() { session = ""; players = []; requests = []; editing = null; $("changes").innerHTML = ""; sessionStorage.removeItem(KEY); localStorage.removeItem(KEY); show(false); }
 
 $("login").addEventListener("submit", async (e) => {
   e.preventDefault();
@@ -259,7 +278,7 @@ $("login").addEventListener("submit", async (e) => {
     const out = await call("login", { password, keep });
     session = out.session; take(out);
     (keep ? localStorage : sessionStorage).setItem(KEY, session);
-    $("login").reset(); say(""); show(true); render(); renderTeam();
+    $("login").reset(); say(""); show(true); render(); renderTeam(); renderRequests();
   } catch (e) { say(e.message, "err"); $("password").select(); }
   finally { button.disabled = false; }
 });
@@ -314,7 +333,7 @@ function render() {
     return `<li data-name="${n}"><img src="https://mc-heads.net/avatar/${encodeURIComponent(p.name)}/48" alt="" loading="lazy">
       <div><div class="name">${n}</div><div class="line"><span class="${t ? "t" : "u"}">${t ? "Trusted" : "Untrusted"}</span> <span class="g">by</span> <span class="by">${esc(p.by || DEFAULT_BY)}</span>${safe ? ' <span class="g">(protected)</span>' : ""}</div>${p.reason ? `<div class="why">${esc(p.reason)}</div>` : ""}</div>
       <div class="actions">${buttons}</div>${!open ? "" : `
-      <form class="edit"><label>Why is ${n} ${editing.status}? <input type="text" maxlength="200" autocomplete="off" value="${esc(editing.status === p.status ? p.reason || "" : "")}"></label><button class="good" type="submit">${editing.status === p.status ? "Save reason" : "Make " + editing.status}</button></form>`}</li>`;
+      <form class="edit"><label>Why is ${n} ${editing.status}? <input type="text" maxlength="200" autocomplete="off" value="${esc(editing.status === p.status ? p.reason || "" : "")}"></label><button class="good" type="submit">${!isOwner() ? "Send request" : editing.status === p.status ? "Save reason" : "Make " + editing.status}</button></form>`}</li>`;
   }).join("") || `<li><span></span><span>${players.length ? "No player matches." : "The list is empty. Add the first player above."}</span></li>`;
 }
 $("q").addEventListener("input", render); $("filter").addEventListener("change", render);
@@ -327,7 +346,7 @@ $("list").addEventListener("submit", async (e) => {
   if (!isOwner() && reason.length < 3) return say(`Write why ${name} is ${status}.`, "err");
   const flips = players.find(p => p.name === name)?.status !== status;
   const ok = flips ? await setPlayer(name, status, me.name, reason)
-    : await change("reason", { name, reason }, (reason ? `The reason for ${name} is saved.` : `The reason for ${name} is gone.`) + SOON);
+    : await change("reason", { name, reason }, !isOwner() ? `Sent to Fabio4303. The new reason for ${name} appears if approved.` : (reason ? `The reason for ${name} is saved.` : `The reason for ${name} is gone.`) + SOON);
   if (ok) { editing = null; render(); }
   else { const f = $("list").querySelector(".edit input"); if (f) f.value = reason; } // Text nicht verlieren
 });
@@ -358,6 +377,39 @@ $("list").addEventListener("click", async (e) => {
     case "remove": if (sure(b, "Really remove?")) change("remove", { name }, `${name} was removed.${SOON}`);
   }
 });
+
+// ===== Anfragen =====
+function renderRequests() {
+  const n = requests.length, owner = isOwner(), word = `${n} request${n === 1 ? "" : "s"}`;
+  $("requests-tab").textContent = n ? `Requests (${n})` : "Requests";
+  $("requests-count").textContent = n ? word : "No requests";
+  $("waiting").hidden = owner || !n; $("waiting-count").textContent = word + " waiting";
+  const items = requests.map(r => {
+    const t = r.status === "trusted", name = esc(r.name), now = players.find(p => p.name.toLowerCase() === r.name.toLowerCase());
+    const before = !now ? "Not on the list yet." : `On the list now: ${now.status} by ${esc(now.by || DEFAULT_BY)}${now.reason ? `, “${esc(now.reason)}”` : ""}`;
+    return `<li data-key="${esc(r.key)}"><img src="https://mc-heads.net/avatar/${encodeURIComponent(r.name)}/48" alt="" loading="lazy">
+      <div><div class="name">${name}</div><div class="line"><span class="${t ? "t" : "u"}">${t ? "Trusted" : "Untrusted"}</span> <span class="g">by</span> <span class="by">${esc(r.by)}</span> <span class="g">${when(r.at)}</span></div>
+      <div class="why">${esc(r.reason)}</div><div class="g">${before}</div></div>
+      <div class="actions">${owner ? `<button type="button" class="good" data-do="approve" aria-label="Approve ${name}">Approve</button><button type="button" class="bad" data-do="decline" aria-label="Decline ${name}">Decline</button>`
+        : `<button type="button" data-do="cancel" aria-label="Take back the request for ${name}">Take back</button>`}</div></li>`;
+  }).join("");
+  $("requests").innerHTML = owner ? items || "<li><span></span><span>Your team has not sent anything new.</span></li>" : "";
+  $("waiting-list").innerHTML = owner ? "" : items;
+}
+for (const id of ["requests", "waiting-list"]) $(id).addEventListener("click", (e) => {
+  const b = e.target.closest("button"); if (!b || busy) return;
+  const r = requests.find(x => x.key === b.closest("li").dataset.key); if (!r) return;
+  const act = b.dataset.do;
+  if (act === "decline" && !sure(b, "Really decline?")) return;
+  change("request/" + act, { key: r.key, at: r.at }, { approve: `Approved. ${r.name} is now ${r.status}.${SOON}`, decline: `The request for ${r.name} is declined.`, cancel: `The request for ${r.name} is taken back.` }[act]);
+});
+/** Neue Anfragen holen, ohne das zu stören, was gerade offen ist. */
+async function refresh() {
+  if (busy || !session || $("editor").hidden) return;
+  try { const out = await call("list"); if (busy) return; take(out); if (!editing) render(); renderRequests(); } catch (e) { say(e.message, "err"); }
+}
+$("requests-reload").addEventListener("click", async () => { say("Loading…", "wait"); await refresh(); if ($("msg").classList.contains("wait")) say(""); });
+document.addEventListener("visibilitychange", () => { if (!document.hidden && Date.now() - loadedAt > 60000) refresh(); });
 
 // ===== Team (nur Chef) =====
 const when = (t) => new Date(t).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
@@ -422,7 +474,7 @@ if (session) {
   call("list").then(out => {
     // Über "Team login" gekommen, aber als Chef angemeldet: das Team-Login zeigen
     if (teamPage() && out.role === "owner") { say(""); return show(false); }
-    take(out); say(""); show(true); render(); renderTeam(); }).catch(e => { show(false); say(e.message, "err"); });
+    take(out); say(""); show(true); render(); renderTeam(); renderRequests(); }).catch(e => { show(false); say(e.message, "err"); });
 } else show(false);
 </script>
 </body>

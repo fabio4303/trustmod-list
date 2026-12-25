@@ -14,6 +14,8 @@
  *   owner   das Passwort oben. Darf alles.
  *   helper  eigenes Passwort pro Helfer, der Chef erstellt es im Panel. Darf Spieler nur mit Grund hinzufuegen
  *           und nur eigene Eintraege aendern, nichts entfernen, hoechstens HELPER_LIMIT Aenderungen pro Tag.
+ *           Nichts davon kommt direkt auf die Liste: es wird eine Anfrage, die der Chef annimmt oder ablehnt.
+ * Anfragen stehen in KV unter "admin:req:<helfer>:<spieler>", eine pro Helfer und Spieler. Nie auf GitHub: das ist oeffentlich.
  * Helfer (nur der Hash vom Passwort) und geschuetzte Spieler stehen in Cloudflare KV unter "admin:config".
  *
  * Nach dem Login bekommt der Browser nur einen Ausweis mit Ablaufzeit, nie das Passwort oder den Token.
@@ -143,6 +145,37 @@ async function withReason(env, list, save) {
   catch { return { players: merge(list, await readReasons(env).catch(() => ({}))), warning: "The player was saved, but the reason was not. Try again with the Reason button." }; }
 }
 
+const REQ = "admin:req:";
+/** Offene Anfragen, aelteste zuerst. Helfer sehen nur die eigenen. */
+async function readRequests(env, me) {
+  const { keys } = await env.APPLY_KV.list({ prefix: REQ + (me.role === "owner" ? "" : me.id + ":"), limit: 200 });
+  const all = await Promise.all(keys.map(async k => ({ ...await env.APPLY_KV.get(k.name, "json"), key: k.name.slice(REQ.length) })));
+  return all.filter(r => r.name).sort((a, b) => a.at - b.at); // ohne name: gerade geloescht
+}
+/** Annehmen, ablehnen (Chef) oder zuruecknehmen (Helfer, nur eigene). */
+async function answerRequest(path, data, env, me) {
+  const key = String(data.key || ""), owner = me.role === "owner";
+  if (!/^[0-9a-f]{12}:.{1,40}$/u.test(key) || (!owner && !key.startsWith(me.id + ":"))) throw new Denied(404, "This request does not exist.");
+  const r = await env.APPLY_KV.get(REQ + key, "json");
+  const rest = async () => (await readRequests(env, me)).filter(x => x.key !== key);
+  if (!r) return { requests: await rest(), warning: "This request is already gone." };
+  let out = {};
+  if (path === "/admin/request/approve") {
+    // Der Chef nimmt genau das an, was er gesehen hat
+    if (r.at !== data.at) throw new Denied(409, `${r.by} has just changed this request. Load again and check it.`);
+    const { name, status, reason, by } = r, same = (p) => keyOf(p.name) === keyOf(name);
+    let known = false; // stand schon genau so da: nur der Grund ist neu
+    const list = await changeList(env, `${status} ${name} by ${by}`, l => {
+      const p = l.find(same); known = !!p && p.status === status && p.by === by;
+      return [...l.filter(x => !same(x)), { name, status, by }];
+    });
+    out = await withReason(env, list, () => changeReason(env, known ? `edit reason ${name} by ${by}` : `reason ${name}`, name, () => ({ status, reason })));
+    if (out.warning) return { ...out, warning: "The player was saved, but the reason was not. Approve it once more." };
+  }
+  await env.APPLY_KV.delete(REQ + key);
+  return { ...out, requests: await rest() };
+}
+
 /** Was das Panel zum Anzeigen braucht. Das Team sieht nur der Chef. */
 function view(me, config) {
   const all = { role: me.role, name: me.name, locked: config.locked };
@@ -235,20 +268,21 @@ export async function handleAdmin(path, data, request, env, json) {
         const given = await hash(typed), h = config.helpers.find(x => equal(x.hash, given));
         if (!h) return json({ error: "Wrong password." }, 401);
         if (config.paused) return json({ error: "Fabio4303 has paused the team. Try again later." }, 403);
-        me = { role: "helper", name: h.name }; who = badge(h);
+        me = { role: "helper", name: h.name, id: h.id }; who = badge(h);
       }
-      const [list, reasons] = await Promise.all([readList(env), readReasons(env)]);
-      return json({ session: await makeSession(env, keep, who), players: merge(list, reasons), ...view(me, config) });
+      const [list, reasons, requests] = await Promise.all([readList(env), readReasons(env), readRequests(env, me)]);
+      return json({ session: await makeSession(env, keep, who), players: merge(list, reasons), requests, ...view(me, config) });
     }
 
     const me = await whoIs(env, data.session, config);
     if (!me) return json({ error: "Please sign in again." }, 401);
     const owner = me.role === "owner";
     if (path === "/admin/list") {
-      const [list, reasons] = await Promise.all([readList(env), readReasons(env)]);
-      return json({ players: merge(list, reasons), ...view(me, config) });
+      const [list, reasons, requests] = await Promise.all([readList(env), readReasons(env), readRequests(env, me)]);
+      return json({ players: merge(list, reasons), requests, ...view(me, config) });
     }
-    // Ab hier wird geaendert. Helfer duerfen nur diese zwei Sachen, alles andere ist fuer sie gesperrt.
+    // Ab hier wird geaendert. Helfer duerfen nur diese drei Sachen, alles andere ist fuer sie gesperrt.
+    if (path === (owner ? "/admin/request/approve" : "/admin/request/cancel") || (owner && path === "/admin/request/decline")) return json(await answerRequest(path, data, env, me));
     if (!owner && path !== "/admin/set" && path !== "/admin/reason") return json({ error: "Only Fabio4303 can do this." }, 403);
     if (owner) {
       const out = await ownerAction(path, data, env, config, me);
@@ -261,23 +295,26 @@ export async function handleAdmin(path, data, request, env, json) {
     const reason = clean(data.reason);
     if ([...reason].length > MAX_REASON) return json({ error: `The reason can have at most ${MAX_REASON} characters.` }, 400);
 
-    let count = 0;
-    const counter = `admin:count:${me.id}:${new Date().toISOString().slice(0, 10)}`;
+    // Helfer: nichts aendern, nur eine Anfrage an den Chef speichern. Dieser Teil endet immer mit return.
     if (!owner) {
+      const counter = `admin:count:${me.id}:${new Date().toISOString().slice(0, 10)}`;
       if (keyOf(name) === keyOf(OWNER)) throw new Denied(403, "Nobody can change the Trust Boss.");
       if (config.locked.includes(keyOf(name))) throw new Denied(403, `Fabio4303 has protected ${name}.`);
       if (reason.length < 3) throw new Denied(400, "Write a reason.");
-      count = Number(await env.APPLY_KV.get(counter)) || 0;
-      if (count >= HELPER_LIMIT) throw new Denied(429, `You have reached the limit of ${HELPER_LIMIT} changes for today.`);
+      const count = Number(await env.APPLY_KV.get(counter)) || 0;
+      if (count >= HELPER_LIMIT) throw new Denied(429, `You have reached the limit of ${HELPER_LIMIT} requests for today.`);
+      const p = (await readList(env)).find(same);
+      if (p && keyOf(p.by || OWNER) !== keyOf(me.name)) throw new Denied(403, `${p.name} was set by ${p.by || OWNER}. Only Fabio4303 can change this.`);
+      if (!p && path === "/admin/reason") throw new Denied(404, "This player is not on the list anymore.");
+      const status = path === "/admin/reason" ? p.status : data.status;
+      if (status !== "trusted" && status !== "untrusted") throw new Denied(400, "Invalid status.");
+      const key = me.id + ":" + keyOf(name);
+      const request = { name: p && path === "/admin/reason" ? p.name : name, status, reason, by: me.name, at: Date.now() }; // by: immer der eigene Name
+      await env.APPLY_KV.put(REQ + key, JSON.stringify(request));
+      await env.APPLY_KV.put(counter, String(count + 1), { expirationTtl: 2 * 24 * 3600 }).catch(() => {});
+      // KV zeigt Neues manchmal erst nach ein paar Sekunden: die neue Anfrage selber dazulegen
+      return json({ requests: [...(await readRequests(env, me)).filter(r => r.key !== key), { ...request, key }] });
     }
-    /** Helfer duerfen einen Eintrag nur anfassen, wenn er von ihnen ist. Wird mit der frischen Liste geprueft. */
-    const mayTouch = (p) => {
-      if (!owner && p && keyOf(p.by || OWNER) !== keyOf(me.name)) throw new Denied(403, `${p.name} was set by ${p.by || OWNER}. Only Fabio4303 can change this.`);
-    };
-    const counted = async (out) => {
-      if (!owner) await env.APPLY_KV.put(counter, String(count + 1), { expirationTtl: 2 * 24 * 3600 }).catch(() => {});
-      return json(out);
-    };
 
     if (path === "/admin/lock") {
       config.locked = config.locked.filter(k => k !== keyOf(name));
@@ -288,17 +325,16 @@ export async function handleAdmin(path, data, request, env, json) {
     if (path === "/admin/reason") {
       const list = await readList(env), p = list.find(same);
       if (!p) return json({ error: "This player is not on the list anymore." }, 404);
-      mayTouch(p);
       const reasons = await changeReason(env, `edit reason ${p.name} by ${me.name}`, p.name, () => reason ? { status: p.status, reason } : null);
-      return counted({ players: merge(list, reasons) });
+      return json({ players: merge(list, reasons) });
     }
     if (path === "/admin/set") {
-      const { status } = data, by = owner ? String(data.by || "").trim() : me.name; // Helfer: immer der eigene Name
+      const { status } = data, by = String(data.by || "").trim();
       if (status !== "trusted" && status !== "untrusted") return json({ error: "Invalid status." }, 400);
       if (!BY_NAME.test(by)) return json({ error: "“By” can only have letters, numbers, dots, - and _." }, 400);
-      const list = await changeList(env, `${status} ${name} by ${by}`, l => { mayTouch(l.find(same)); return [...l.filter(p => !same(p)), { name, status, by }]; });
+      const list = await changeList(env, `${status} ${name} by ${by}`, l => [...l.filter(p => !same(p)), { name, status, by }]);
       // Ohne neuen Grund bleibt der alte, ausser der Status hat gewechselt
-      return counted(await withReason(env, list, () => changeReason(env, `reason ${name}`, name,
+      return json(await withReason(env, list, () => changeReason(env, `reason ${name}`, name,
         old => reason ? { status, reason } : old && old.status === status ? old : null)));
     }
     if (path === "/admin/remove") {
