@@ -312,10 +312,10 @@ const bossLine = '<span class="by">Trust Boss</span>';
 const isBoss = (name) => BOSSES.some(b => b.toLowerCase() === name.toLowerCase());
 $("boss").innerHTML = BOSSES.map(b => `<figure><div class="tag">${bossLine}<b>${b}</b></div>${skin(b).replace("/100\"", "/240\"")}</figure>`).join("") + '<div class="gold"></div>';
 $("boss").querySelector(".gold").style.backgroundImage = goldBlock;
-// ===== Die Chefs selber zeichnen (aus dem echten Skin) =====
+// ===== Lentinas mit verschränkten Armen selber zeichnen (aus dem echten Skin) =====
 /** Zeichnet einen Skin (ImageData 64x64) in ein ImageData. scale = Bildpunkte pro Skin-Pixel.
- *  crouch: null = Arme verschränkt, sonst 0 (steht) bis 1 (schleicht, Po nach hinten) */
-function drawSkin(skin, out, scale, yaw, pitch, crouch = null) {
+ *  k: 0 (steht) bis 1 (schleicht, Po nach hinten) */
+function drawSkin(skin, out, scale, yaw, pitch, k) {
   const W = out.width, H = out.height, depth = new Float32Array(W * H).fill(-1e9), S = skin.data, rad = Math.PI / 180;
   const cy = Math.cos(yaw * rad), sy = Math.sin(yaw * rad), cp = Math.cos(pitch * rad), sp = Math.sin(pitch * rad);
   // Welt (x rechts, y oben, z zum Betrachter) -> Bild
@@ -330,7 +330,7 @@ function drawSkin(skin, out, scale, yaw, pitch, crouch = null) {
         const px = x + .5 - O[0], py = y + .5 - O[1], u = (px * vy - py * vx) / det, v = (py * ux - px * uy) / det;
         if (u < -1e-3 || v < -1e-3 || u > 1.001 || v > 1.001) continue;
         const z = O[2] + u * (A[2] - O[2]) + v * (B[2] - O[2]), i = y * W + x;
-        if (z <= depth[i]) continue;
+        if (z <= depth[i] + .04) continue; // liegen zwei Flächen gleichauf, gewinnt die erste: kein Flimmern
         const t = ((ty + Math.max(0, Math.min(th - 1, Math.floor(v * th)))) * 64 + tx + Math.max(0, Math.min(tw - 1, Math.floor(u * tw)))) * 4;
         if (S[t + 3] < 128) continue;
         depth[i] = z; const d = i * 4;
@@ -355,22 +355,17 @@ function drawSkin(skin, out, scale, yaw, pitch, crouch = null) {
   const slim = S[(20 * 64 + 54) * 4 + 3] < 128, aw = slim ? 3 : 4;
   for (const over of [false, true]) {
     const g = over ? .25 : 0;
-    const k = crouch || 0, neck = 24 - 3.4 * k, lean = 31 * k, aw2 = 4 + aw / 2;
+    const neck = 24 - 3.4 * k, lean = 31 * k;
     box(over ? 32 : 0, 0, 8, 8, 8, over ? .5 : 0, [0, neck - .6 * k, 1.5 * k]);
     box(16, over ? 32 : 16, 8, 12, 4, g, [0, neck, 1.5 * k], 0, lean);
     box(0, over ? 32 : 16, 4, 12, 4, g, [-2, 0, 0], 12, -20 * k);
     box(over ? 0 : 16, 48, 4, 12, 4, g, [2, 0, 0], 12, -20 * k);
-    if (crouch !== null) {
-      box(40, over ? 32 : 16, aw, 12, 4, g, [-aw2, neck, 1.5 * k], 0, 22 * k);
-      box(over ? 48 : 32, 48, aw, 12, 4, g, [aw2, neck, 1.5 * k], 0, 22 * k);
-      continue;
-    }
     // Arme: Oberarm leicht nach vorne, Unterarm quer vor der Brust
     const R = [40, over ? 32 : 16], L = [over ? 48 : 32, 48], ax = 4 + aw / 2;
-    box(...R, aw, 12, 4, g, [-ax, 24, 0], 0, -24, -4, 0, 8, 8);
-    box(...L, aw, 12, 4, g, [ax, 24, 0], 0, -24, 4, 0, 8, 8);
-    box(...L, aw, 12, 4, g, [ax + 2, 16.6, 3.2], 0, 0, -107, 2, 10, 13);
-    box(...R, aw, 12, 4, g, [-ax - 2, 16.6, 5], 0, 0, 107, 2, 10, 13);
+    box(...R, aw, 12, 4, g, [-ax, neck, 1.5 * k], 0, -24 + 15 * k, -4, 0, 8, 8);
+    box(...L, aw, 12, 4, g, [ax, neck, 1.5 * k], 0, -24 + 15 * k, 4, 0, 8, 8);
+    box(...L, aw, 12, 4, g, [ax + 2, 16.6 - 2.4 * k, 3.2 - 2.1 * k], 0, 0, -107, 2, 10, 13);
+    box(...R, aw, 12, 4, g, [-ax - 2, 16.6 - 2.4 * k, 5 - 2.1 * k], 0, 0, 107, 2, 10, 13);
   }
 }
 async function loadSkin(name) {
@@ -386,16 +381,12 @@ function canvas(draw) {
   draw(out); h.putImageData(out, 0, 0);
   return o;
 }
-// Klappt das Zeichnen nicht, bleiben die normalen Figuren.
-const bossImg = $("boss").querySelectorAll("img");
-// Lentinas: verschränkte Arme
-loadSkin(BOSSES[1]).then(skin => bossImg[1].replaceWith(canvas(out => drawSkin(skin, out, 16, -30, 18)))).catch(() => {});
-// Fabio4303: twerkt wie beim Shift-Spam, mit kurzen Pausen
-loadSkin(BOSS).then(skin => {
-  const N = 7, frames = Array.from({ length: N }, (_, n) => canvas(out => drawSkin(skin, out, 16, 48, 18, n / (N - 1))));
+// Lentinas twerkt wie beim Shift-Spam, mit kurzen Pausen. Klappt das Zeichnen nicht, bleibt die normale Figur.
+loadSkin(BOSSES[1]).then(skin => {
+  const N = 7, frames = Array.from({ length: N }, (_, n) => canvas(out => drawSkin(skin, out, 16, -40, 18, n / (N - 1))));
   const show = canvas(() => {}), g = show.getContext("2d"); let last = -1;
   const put = (n) => { if (n === last) return; last = n; g.clearRect(0, 0, show.width, show.height); g.drawImage(frames[n], 0, 0); };
-  put(0); bossImg[0].replaceWith(show);
+  put(0); $("boss").querySelectorAll("img")[1].replaceWith(show);
   if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
   const TWERK = 2800, PAUSE = 900, BEAT = 350; // Millisekunden
   requestAnimationFrame(function tick(t) {
