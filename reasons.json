@@ -14,9 +14,5 @@
   "klingmc": {
     "status": "trusted",
     "reason": "Kling unc"
-  },
-  "singlesecret": {
-    "status": "trusted",
-    "reason": "Trusted by everyone"
   }
 }
